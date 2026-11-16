@@ -32,4 +32,32 @@
     <string name="action_ok">OK</string>
     <string name="action_time_picker_text_input">Zur Texteingabe wechseln</string>
     <string name="action_time_picker_dial">Zur Uhr wechseln</string>
+    <string name="field_date">Datum</string>
+    <string name="field_time">Uhrzeit</string>
+    <string name="field_site">Messstelle</string>
+    <string name="field_position">Position</string>
+    <string name="field_sleep_hours">Schlaf (Stunden)</string>
+    <string name="field_sleep_minutes">Schlaf (Minuten)</string>
+    <string name="field_comment">Kommentar</string>
+    <string name="option_none_description">Keine Angabe</string>
+    <string name="site_right_arm">Rechter Arm</string>
+    <string name="site_left_arm">Linker Arm</string>
+    <string name="site_right_thigh">Rechter Oberschenkel</string>
+    <string name="site_left_thigh">Linker Oberschenkel</string>
+    <string name="site_right_wrist">Rechtes Handgelenk</string>
+    <string name="site_left_wrist">Linkes Handgelenk</string>
+    <string name="site_right_ankle">Rechter Knöchel</string>
+    <string name="site_left_ankle">Linker Knöchel</string>
+    <string name="site_finger">Finger</string>
+    <string name="site_toe">Zeh</string>
+    <string name="site_intra_arterial">Intraarteriell</string>
+    <string name="position_sitting">Sitzend</string>
+    <string name="position_standing">Stehend</string>
+    <string name="position_reclining">Zurückgelehnt</string>
+    <string name="position_lying">Liegend</string>
+    <string name="position_lying_tilted_left">Liegend, nach links geneigt</string>
+    <plurals name="error_sleep_total">
+        <item quantity="one">Insgesamt höchstens %1$d Stunde eingeben</item>
+        <item quantity="other">Insgesamt höchstens %1$d Stunden eingeben</item>
+    </plurals>
 </resources>

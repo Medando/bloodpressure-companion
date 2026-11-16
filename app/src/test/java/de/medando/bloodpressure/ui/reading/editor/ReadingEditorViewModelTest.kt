@@ -18,13 +18,19 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReadingEditorViewModelTest {
@@ -42,7 +48,8 @@ class ReadingEditorViewModelTest {
         }
     }
 
-    private val now = Instant.parse("2026-11-14T07:30:00Z")
+    private var now = Instant.parse("2026-11-14T07:30:00Z")
+    private var zone: ZoneId = ZoneId.of("Europe/Berlin")
     private val latest = Reading(
         id = 7,
         measuredAt = Instant.parse("2026-11-13T21:00:00Z"),
@@ -68,7 +75,7 @@ class ReadingEditorViewModelTest {
 
     /** Creates the ViewModel without running the pre-fill. */
     private fun newViewModel(handle: SavedStateHandle = savedStateHandle) =
-        ReadingEditorViewModel(handle, repository, Clock.fixed(now, ZoneOffset.UTC))
+        ReadingEditorViewModel(handle, repository, Clock.fixed(now, ZoneOffset.UTC)) { zone }
 
     /** Creates the ViewModel and lets the pre-fill complete. */
     private fun createViewModel(handle: SavedStateHandle = savedStateHandle) =
@@ -256,5 +263,165 @@ class ReadingEditorViewModelTest {
         viewModel.save()
         advanceUntilIdle()
         assertEquals(1, repository.saved.size)
+    }
+
+    @Test
+    fun `starts at the current local date and time without sleep and comment`() {
+        assertEquals(LocalDateTime.of(2026, 11, 14, 8, 30), state.measuredAt)
+        assertEquals(mapOf(SleepField.HOURS to "", SleepField.MINUTES to ""), state.sleep)
+        assertEquals("", state.comment)
+    }
+
+    @Test
+    fun `save stores picked date and time in the device time zone`() = runTest {
+        viewModel.onDateChange(LocalDate.of(2026, 7, 1))
+        viewModel.onTimeChange(LocalTime.of(22, 15))
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(Instant.parse("2026-07-01T20:15:00Z"), repository.saved.single().measuredAt)
+    }
+
+    @Test
+    fun `save stores site, position, sleep and trimmed comment`() = runTest {
+        viewModel.onSiteChange(MeasurementSite.RIGHT_ANKLE)
+        viewModel.onPositionChange(BodyPosition.LYING_TILTED_LEFT)
+        viewModel.onSleepChange(SleepField.HOURS, "6")
+        viewModel.onSleepChange(SleepField.MINUTES, "45")
+        viewModel.onCommentChange("  dizzy \n")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val saved = repository.saved.single()
+        assertEquals(MeasurementSite.RIGHT_ANKLE, saved.site)
+        assertEquals(BodyPosition.LYING_TILTED_LEFT, saved.position)
+        assertEquals(6.hours + 45.minutes, saved.sleep)
+        assertEquals("dizzy", saved.comment)
+    }
+
+    @Test
+    fun `site and position can be cleared`() {
+        repository.latest = latest
+        viewModel = createViewModel(SavedStateHandle())
+
+        viewModel.onSiteChange(null)
+        viewModel.onPositionChange(null)
+
+        assertNull(state.site)
+        assertNull(state.position)
+    }
+
+    @Test
+    fun `empty sleep and blank comment are stored as none`() = runTest {
+        viewModel.onCommentChange("   ")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertNull(repository.saved.single().sleep)
+        assertNull(repository.saved.single().comment)
+    }
+
+    @Test
+    fun `an empty sleep part counts as zero`() {
+        viewModel.onSleepChange(SleepField.HOURS, "7")
+        assertEquals(7.hours, state.sleepDuration)
+
+        viewModel.onSleepChange(SleepField.HOURS, "")
+        viewModel.onSleepChange(SleepField.MINUTES, "30")
+        assertEquals(30.minutes, state.sleepDuration)
+    }
+
+    @Test
+    fun `sleep input keeps at most two digits`() {
+        viewModel.onSleepChange(SleepField.MINUTES, "4a5 6")
+
+        assertEquals("45", state.sleep[SleepField.MINUTES])
+    }
+
+    @Test
+    fun `out-of-range sleep is invalid and blocks saving`() {
+        viewModel.onSleepChange(SleepField.MINUTES, "60")
+        assertFalse(state.isValid(SleepField.MINUTES))
+        assertFalse(state.canSave)
+
+        viewModel.onSleepChange(SleepField.MINUTES, "59")
+        viewModel.onSleepChange(SleepField.HOURS, "25")
+        assertFalse(state.isValid(SleepField.HOURS))
+
+        viewModel.onSleepChange(SleepField.HOURS, "23")
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun `sleep above 24 hours in total blocks saving`() {
+        viewModel.onSleepChange(SleepField.HOURS, "24")
+        viewModel.onSleepChange(SleepField.MINUTES, "59")
+        assertTrue(state.isValid(SleepField.MINUTES))
+        assertFalse(state.isSleepWithinDay)
+        assertFalse(state.canSave)
+
+        viewModel.onSleepChange(SleepField.MINUTES, "0")
+        assertTrue(state.isSleepWithinDay)
+        assertTrue(state.canSave)
+        assertEquals(24.hours, state.sleepDuration)
+    }
+
+    @Test
+    fun `zero sleep counts as none`() {
+        viewModel.onSleepChange(SleepField.HOURS, "0")
+        viewModel.onSleepChange(SleepField.MINUTES, "00")
+
+        assertNull(state.sleepDuration)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun `save resolves the local time in the time zone current at saving`() = runTest {
+        zone = ZoneId.of("America/New_York")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        // Opened at 08:30 in Berlin; that wall-clock time is kept in the new zone.
+        assertEquals(Instant.parse("2026-11-14T13:30:00Z"), repository.saved.single().measuredAt)
+    }
+
+    @Test
+    fun `an untouched time in the DST overlap keeps its instant, also after restore`() = runTest {
+        // 02:30 CET, the second 02:30 of the night the clocks go back.
+        val openedAt = Instant.parse("2026-10-25T01:30:00Z")
+        now = openedAt
+        val handle = SavedStateHandle()
+        newViewModel(handle)
+        // Restored while daylight saving time was still on: the offset of opening must come from saved state.
+        now = Instant.parse("2026-10-24T12:00:00Z")
+        viewModel = createViewModel(handle)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(LocalDateTime.of(2026, 10, 25, 2, 30), state.measuredAt)
+        assertEquals(openedAt, repository.saved.single().measuredAt)
+    }
+
+    @Test
+    fun `context details are restored from saved state`() {
+        viewModel.onDateChange(LocalDate.of(2026, 11, 10))
+        viewModel.onTimeChange(LocalTime.of(6, 5))
+        viewModel.onSiteChange(MeasurementSite.FINGER)
+        viewModel.onPositionChange(BodyPosition.RECLINING)
+        viewModel.onSleepChange(SleepField.HOURS, "8")
+        viewModel.onCommentChange("before breakfast")
+
+        val restored = newViewModel().uiState.value
+
+        assertEquals(LocalDateTime.of(2026, 11, 10, 6, 5), restored.measuredAt)
+        assertEquals(MeasurementSite.FINGER, restored.site)
+        assertEquals(BodyPosition.RECLINING, restored.position)
+        assertEquals(mapOf(SleepField.HOURS to "8", SleepField.MINUTES to ""), restored.sleep)
+        assertEquals("before breakfast", restored.comment)
     }
 }

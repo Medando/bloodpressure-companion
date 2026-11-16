@@ -4,28 +4,44 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.domain.model.BodyPosition
+import de.medando.bloodpressure.domain.model.MeasurementSite
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDateTime
 
 /** Tests the stateless screen. Strings come from resources, so the device language doesn't matter. */
 @RunWith(AndroidJUnit4::class)
@@ -38,17 +54,36 @@ class ReadingEditorContentTest {
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
 
-    private fun setContent(uiState: ReadingEditorUiState = ReadingEditorUiState()) {
-        compose.setContent {
-            MaterialTheme {
-                ReadingEditorContent(
-                    uiState = uiState,
-                    onValueChange = { field, text -> events += "change $field $text" },
-                    onStep = { field, delta -> events += "step $field $delta" },
-                    onSave = { events += "save" },
-                    onCancel = { events += "cancel" },
-                )
-            }
+    private val defaultState = ReadingEditorUiState(measuredAt = LocalDateTime.of(2026, 11, 14, 8, 30))
+
+    private fun setContent(uiState: ReadingEditorUiState = defaultState) {
+        compose.setContent { Content(uiState) }
+    }
+
+    @Composable
+    private fun Content(initialState: ReadingEditorUiState) {
+        // Text inputs are fed back like the ViewModel does; a fixed value would reset the fields.
+        var uiState by remember { mutableStateOf(initialState) }
+        MaterialTheme {
+            ReadingEditorContent(
+                uiState = uiState,
+                onValueChange = { field, text -> events += "change $field $text" },
+                onStep = { field, delta -> events += "step $field $delta" },
+                onDateChange = { events += "date $it" },
+                onTimeChange = { events += "time $it" },
+                onSiteChange = { events += "site $it" },
+                onPositionChange = { events += "position $it" },
+                onSleepChange = { field, text ->
+                    events += "sleep $field $text"
+                    uiState = uiState.copy(sleep = uiState.sleep + (field to text))
+                },
+                onCommentChange = {
+                    events += "comment $it"
+                    uiState = uiState.copy(comment = it)
+                },
+                onSave = { events += "save" },
+                onCancel = { events += "cancel" },
+            )
         }
     }
 
@@ -64,7 +99,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun hidesFieldsAndDisablesSaveWhileLoading() {
-        setContent(ReadingEditorUiState(isLoading = true))
+        setContent(defaultState.copy(isLoading = true))
 
         compose.onNodeWithText(string(R.string.field_systolic)).assertDoesNotExist()
         compose.onNodeWithText("120").assertDoesNotExist()
@@ -73,7 +108,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun invalidValueShowsErrorAndDisablesSave() {
-        setContent(ReadingEditorUiState(values = ReadingEditorUiState().values + (ValueField.PULSE to "")))
+        setContent(defaultState.copy(values = defaultState.values + (ValueField.PULSE to "")))
 
         compose.onNodeWithText(string(R.string.error_value_range, 0, 300)).assertExists()
         compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
@@ -81,7 +116,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun invalidValueTintsBothSteppers() {
-        setContent(ReadingEditorUiState(values = ReadingEditorUiState().values + (ValueField.PULSE to "")))
+        setContent(defaultState.copy(values = defaultState.values + (ValueField.PULSE to "")))
         val pulse = string(R.string.field_pulse)
         val error = lightColorScheme().error
 
@@ -116,6 +151,126 @@ class ReadingEditorContentTest {
             events,
         )
     }
+
+    @Test
+    fun datePickerReturnsSelectedDate() {
+        setContent()
+
+        compose.onNodeWithContentDescription(string(R.string.field_date)).assert(hasRole(Role.Button)).performClick()
+        compose.onNodeWithText(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("date 2026-11-14"), events)
+        compose.onNodeWithText(string(R.string.action_ok)).assertDoesNotExist()
+    }
+
+    @Test
+    fun timePickerReturnsSelectedTime() {
+        setContent()
+
+        compose.onNodeWithContentDescription(string(R.string.field_time)).performClick()
+        compose.onNodeWithText(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("time 08:30"), events)
+    }
+
+    @Test
+    fun cancelledPickerChangesNothing() {
+        setContent()
+
+        compose.onNodeWithContentDescription(string(R.string.field_date)).performClick()
+        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        assertTrue(events.isEmpty())
+        compose.onNodeWithText(string(R.string.action_ok)).assertDoesNotExist()
+    }
+
+    @Test
+    fun openPickerSurvivesRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Content(defaultState) }
+        compose.onNodeWithContentDescription(string(R.string.field_time)).performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText(string(R.string.action_ok)).assertExists()
+    }
+
+    @Test
+    fun unconfirmedDateInOpenPickerSurvivesRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Content(defaultState) }
+        compose.onNodeWithContentDescription(string(R.string.field_date)).performClick()
+        // Day cells are announced by their full localized date, which contains the day number.
+        compose.onNode(hasText("15", substring = true) and hasClickAction()).performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("date 2026-11-15"), events)
+    }
+
+    @Test
+    fun menuMarksCurrentChoice() {
+        setContent(defaultState.copy(position = BodyPosition.SITTING))
+
+        compose.onNodeWithText(string(R.string.field_position)).performClick()
+
+        compose.onNode(hasText(string(R.string.position_sitting)) and isSelected()).assertExists()
+        compose.onNodeWithText(string(R.string.position_standing)).assertIsNotSelected()
+    }
+
+    @Test
+    fun sleepAboveOneDayShowsErrorAndDisablesSave() {
+        setContent(defaultState.copy(sleep = mapOf(SleepField.HOURS to "24", SleepField.MINUTES to "1")))
+
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.error_sleep_total, 24, 24)).assertExists()
+        compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun outOfRangeHoursShowOnlyTheRangeError() {
+        setContent(defaultState.copy(sleep = mapOf(SleepField.HOURS to "25", SleepField.MINUTES to "0")))
+
+        compose.onNodeWithText(string(R.string.error_value_range, 0, 24)).assertExists()
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.error_sleep_total, 24, 24))
+            .assertDoesNotExist()
+    }
+
+    @Test
+    fun siteAndPositionOfferOptionsAndNone() {
+        setContent(defaultState.copy(site = MeasurementSite.LEFT_ARM))
+        compose.onNodeWithText(string(R.string.site_left_arm)).assertExists()
+
+        compose.onNodeWithText(string(R.string.field_site)).performClick()
+        compose.onNodeWithText(string(R.string.site_intra_arterial)).performScrollTo().performClick()
+        compose.onNodeWithText(string(R.string.field_position)).performClick()
+        compose.onNodeWithContentDescription(string(R.string.option_none_description)).performClick()
+        compose.onNodeWithText(string(R.string.field_position)).performClick()
+        compose.onNodeWithText(string(R.string.position_lying_tilted_left)).performClick()
+
+        assertEquals(listOf("site INTRA_ARTERIAL", "position null", "position LYING_TILTED_LEFT"), events)
+    }
+
+    @Test
+    fun forwardsSleepAndComment() {
+        setContent()
+
+        compose.onNodeWithText(string(R.string.field_sleep_hours)).performScrollTo().performTextInput("7")
+        compose.onNodeWithText(string(R.string.field_sleep_minutes)).performScrollTo().performTextInput("30")
+        compose.onNodeWithText(string(R.string.field_comment)).performScrollTo().performTextInput("after walk")
+
+        assertEquals(listOf("sleep HOURS 7", "sleep MINUTES 30", "comment after walk"), events)
+    }
+
+    @Test
+    fun invalidSleepShowsErrorAndDisablesSave() {
+        setContent(defaultState.copy(sleep = mapOf(SleepField.HOURS to "", SleepField.MINUTES to "60")))
+
+        compose.onNodeWithText(string(R.string.error_value_range, 0, 59)).assertExists()
+        compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    private fun hasRole(role: Role) = SemanticsMatcher.expectValue(SemanticsProperties.Role, role)
 
     private fun SemanticsNodeInteraction.hasPixel(color: Color): Boolean {
         val pixels = captureToImage().toPixelMap()

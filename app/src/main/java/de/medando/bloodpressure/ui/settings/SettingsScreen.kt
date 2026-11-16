@@ -1,11 +1,5 @@
 package de.medando.bloodpressure.ui.settings
 
-import android.app.LocaleManager
-import android.content.Context
-import android.icu.text.DateFormat as IcuDateFormat
-import android.icu.util.TimeZone
-import android.provider.Settings
-import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -21,8 +15,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -46,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -55,17 +46,18 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.compose.currentStateAsState
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
+import de.medando.bloodpressure.ui.TimePickerModeToggle
+import de.medando.bloodpressure.ui.rememberIs24HourFormat
+import de.medando.bloodpressure.ui.systemLocale
+import de.medando.bloodpressure.ui.timeFormatter
 import java.time.DayOfWeek
 import java.time.LocalTime
 import java.time.format.TextStyle
-import java.util.Date
 import java.util.Locale
 
 /** `null` is "System default". Locales start their week on one of these days (except the Maldives' Friday). */
@@ -152,10 +144,7 @@ private fun FirstDayOfWeekPreference(day: DayOfWeek?, onChange: (DayOfWeek?) -> 
 
 @Composable
 private fun TimesOfDayPreferences(timesOfDay: TimesOfDay, onChange: (TimeOfDay, LocalTime) -> Unit) {
-    val context = LocalContext.current
-    // The 12/24-hour choice is no configuration change, so it's read again whenever the screen resumes.
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val is24Hour = remember(lifecycleState) { is24HourFormat(context) }
+    val is24Hour = rememberIs24HourFormat()
     val locale = LocalConfiguration.current.locales[0]
     val formatter = remember(locale, is24Hour) { timeFormatter(locale, is24Hour) }
     var editing by rememberSaveable { mutableStateOf<TimeOfDay?>(null) }
@@ -209,16 +198,7 @@ private fun TimeOfDayStartDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
-        // Not TimePickerDialogDefaults.DisplayModeToggle: its content description names the current mode, not the target.
-        modeToggleButton = {
-            IconButton(onClick = { textInput = !textInput }) {
-                if (textInput) {
-                    Icon(painterResource(R.drawable.ic_schedule), stringResource(R.string.action_time_picker_dial))
-                } else {
-                    Icon(painterResource(R.drawable.ic_keyboard), stringResource(R.string.action_time_picker_text_input))
-                }
-            }
-        },
+        modeToggleButton = { TimePickerModeToggle(textInput) { textInput = !textInput } },
     ) {
         if (textInput) TimeInput(state) else TimePicker(state)
         if (!valid) {
@@ -282,28 +262,6 @@ private fun firstDayLabel(day: DayOfWeek?, systemFirstDay: DayOfWeek, locale: Lo
     } else {
         day.displayName(locale)
     }
-
-/**
- * The device's locale with its regional preferences. With a per-app language the configuration locale is
- * the app's, which says nothing about the user's calendar.
- */
-internal fun systemLocale(context: Context): Locale =
-    context.getSystemService(LocaleManager::class.java).systemLocales[0]
-
-/**
- * The device's 12/24-hour choice. Its "use locale default" follows the system locale, not a per-app language,
- * like [systemLocale] for the first day of week.
- */
-internal fun is24HourFormat(context: Context): Boolean =
-    Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24)?.let { it == "24" }
-        ?: DateFormat.getBestDateTimePattern(systemLocale(context), "jm").contains('H')
-
-/** Short time in the locale's style. ICU, as its patterns may use letters java.time doesn't know. */
-internal fun timeFormatter(locale: Locale, is24Hour: Boolean): (LocalTime) -> String {
-    val format = IcuDateFormat.getInstanceForSkeleton(if (is24Hour) "Hm" else "hm", locale)
-        .apply { timeZone = TimeZone.GMT_ZONE }
-    return { time -> format.format(Date(time.toSecondOfDay() * 1000L)) }
-}
 
 @get:StringRes
 private val TimeOfDay.startTitle: Int

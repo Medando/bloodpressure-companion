@@ -22,6 +22,7 @@ import de.medando.bloodpressure.domain.repository.DeviceRepository
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import java.time.Clock
+import java.time.ZoneId
 import javax.inject.Singleton
 
 @Module
@@ -50,6 +51,10 @@ object DataModule {
     /** For instants only; resolve the time zone where a local date or time is needed. */
     @Provides
     fun clock(): Clock = Clock.systemUTC()
+
+    /** The device time zone at the time of the call; inject a `Provider` to follow later changes. */
+    @Provides
+    fun zone(): ZoneId = ZoneId.systemDefault()
 }
 
 @Module

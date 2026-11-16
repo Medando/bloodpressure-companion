@@ -32,4 +32,33 @@
     <string name="action_ok">OK</string>
     <string name="action_time_picker_text_input">Switch to text input</string>
     <string name="action_time_picker_dial">Switch to clock</string>
+    <string name="field_date">Date</string>
+    <string name="field_time">Time</string>
+    <string name="field_site">Site</string>
+    <string name="field_position">Position</string>
+    <string name="field_sleep_hours">Sleep (hours)</string>
+    <string name="field_sleep_minutes">Sleep (minutes)</string>
+    <string name="field_comment">Comment</string>
+    <string name="option_none" translatable="false">–</string>
+    <string name="option_none_description">None</string>
+    <string name="site_right_arm">Right arm</string>
+    <string name="site_left_arm">Left arm</string>
+    <string name="site_right_thigh">Right thigh</string>
+    <string name="site_left_thigh">Left thigh</string>
+    <string name="site_right_wrist">Right wrist</string>
+    <string name="site_left_wrist">Left wrist</string>
+    <string name="site_right_ankle">Right ankle</string>
+    <string name="site_left_ankle">Left ankle</string>
+    <string name="site_finger">Finger</string>
+    <string name="site_toe">Toe</string>
+    <string name="site_intra_arterial">Intra-arterial</string>
+    <string name="position_sitting">Sitting</string>
+    <string name="position_standing">Standing</string>
+    <string name="position_reclining">Reclining</string>
+    <string name="position_lying">Lying</string>
+    <string name="position_lying_tilted_left">Lying with tilt to left</string>
+    <plurals name="error_sleep_total">
+        <item quantity="one">Enter at most %1$d hour in total</item>
+        <item quantity="other">Enter at most %1$d hours in total</item>
+    </plurals>
 </resources>

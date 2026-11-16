@@ -25,6 +25,9 @@ import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
+import de.medando.bloodpressure.ui.is24HourFormat
+import de.medando.bloodpressure.ui.systemLocale
+import de.medando.bloodpressure.ui.timeFormatter
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
