@@ -1,6 +1,8 @@
 package de.medando.bloodpressure.ui.settings
 
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.time.DayOfWeek
+import java.time.LocalTime
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -60,5 +63,23 @@ class SettingsViewModelTest {
         viewModel.onFirstDayOfWeekChange(null)
         assertNull(repository.settings.value.firstDayOfWeek)
         assertNull(state.settings.firstDayOfWeek)
+    }
+
+    @Test
+    fun `changing a time of day start stores it`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        viewModel.onTimeOfDayStartChange(TimeOfDay.NIGHT, LocalTime.of(0, 30))
+
+        assertEquals(TimesOfDay(night = LocalTime.of(0, 30)), repository.settings.value.timesOfDay)
+        assertEquals(TimesOfDay(night = LocalTime.of(0, 30)), state.settings.timesOfDay)
+    }
+
+    @Test
+    fun `a start that breaks the order is ignored`() = runTest {
+        viewModel.onTimeOfDayStartChange(TimeOfDay.MORNING, LocalTime.of(12, 0))
+        viewModel.onTimeOfDayStartChange(TimeOfDay.EVENING, LocalTime.of(11, 0))
+
+        assertEquals(TimesOfDay(), repository.settings.value.timesOfDay)
     }
 }

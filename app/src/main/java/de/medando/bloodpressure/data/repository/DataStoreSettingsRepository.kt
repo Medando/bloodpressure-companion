@@ -51,7 +51,8 @@ class DataStoreSettingsRepository @Inject constructor(
 
     private fun Preferences.toSettings(): Settings {
         val defaults = DEFAULTS.timesOfDay
-        // Out-of-range values (e.g. from a foreign backup) fall back to the default.
+        // Out-of-range values (e.g. from a foreign backup) fall back to the default,
+        // out-of-order times of day to all defaults.
         fun time(key: Preferences.Key<Int>, fallback: LocalTime) =
             this[key]?.takeIf { it in 0 until MINUTES_PER_DAY }?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: fallback
         val sys = this[Keys.targetSystolic]
@@ -63,7 +64,7 @@ class DataStoreSettingsRepository @Inject constructor(
                 afternoon = time(Keys.afternoon, defaults.afternoon),
                 evening = time(Keys.evening, defaults.evening),
                 night = time(Keys.night, defaults.night),
-            ),
+            ).takeIf { it.isValid } ?: defaults,
             guideline = this[Keys.guideline]
                 ?.let { stored -> Guideline.entries.firstOrNull { it.name == stored } }
                 ?: DEFAULTS.guideline,

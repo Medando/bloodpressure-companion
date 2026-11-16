@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
+import java.time.LocalTime
 import javax.inject.Inject
 
 data class SettingsUiState(
@@ -31,5 +34,15 @@ class SettingsViewModel @Inject constructor(
     /** `null` follows the device locale. */
     fun onFirstDayOfWeekChange(day: DayOfWeek?) {
         viewModelScope.launch { repository.update { it.copy(firstDayOfWeek = day) } }
+    }
+
+    /** Ignored if it would put the times of day out of order (see [TimesOfDay.isValid]). */
+    fun onTimeOfDayStartChange(timeOfDay: TimeOfDay, start: LocalTime) {
+        viewModelScope.launch {
+            repository.update { settings ->
+                val timesOfDay = settings.timesOfDay.withStart(timeOfDay, start)
+                if (timesOfDay.isValid) settings.copy(timesOfDay = timesOfDay) else settings
+            }
+        }
     }
 }

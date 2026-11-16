@@ -2,7 +2,6 @@ package de.medando.bloodpressure.domain.model
 
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.LocalTime
 import java.time.temporal.WeekFields
 import java.util.Locale
 
@@ -28,13 +27,6 @@ fun systemFirstDayOfWeek(locale: Locale): DayOfWeek =
 /** The day for a `fw` extension value (`mon` … `sun`), or `null` for anything else. */
 internal fun dayOfFw(fw: String): DayOfWeek? =
     DayOfWeek.entries.firstOrNull { it.name.take(3).equals(fw, ignoreCase = true) }
-
-data class TimesOfDay(
-    val morning: LocalTime = LocalTime.of(5, 0),
-    val afternoon: LocalTime = LocalTime.of(11, 0),
-    val evening: LocalTime = LocalTime.of(17, 0),
-    val night: LocalTime = LocalTime.of(23, 0),
-)
 
 data class TargetRange(val maxSystolic: Int, val maxDiastolic: Int)
 

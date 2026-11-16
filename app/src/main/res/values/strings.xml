@@ -23,4 +23,13 @@
     <string name="action_accept">Accept</string>
     <string name="settings_first_day_of_week">First day of week</string>
     <string name="settings_first_day_of_week_system">System default (%1$s)</string>
+    <string name="settings_times_of_day">Times of day</string>
+    <string name="settings_morning_start">Morning starts at</string>
+    <string name="settings_afternoon_start">Afternoon starts at</string>
+    <string name="settings_evening_start">Evening starts at</string>
+    <string name="settings_night_start">Night starts at</string>
+    <string name="settings_time_of_day_start_range">Choose a time after %1$s and before %2$s</string>
+    <string name="action_ok">OK</string>
+    <string name="action_time_picker_text_input">Switch to text input</string>
+    <string name="action_time_picker_dial">Switch to clock</string>
 </resources>

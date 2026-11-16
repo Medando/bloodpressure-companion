@@ -127,6 +127,23 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `stored times of day are read in minutes`() = scope.runTest {
+        dataStore.edit { it[intPreferencesKey("time_of_day_night")] = 30 }
+
+        assertEquals(TimesOfDay(night = LocalTime.of(0, 30)), repository.settings.first().timesOfDay)
+    }
+
+    @Test
+    fun `out-of-order stored times of day fall back to all defaults`() = scope.runTest {
+        dataStore.edit {
+            it[intPreferencesKey("time_of_day_morning")] = 6 * 60
+            it[intPreferencesKey("time_of_day_evening")] = 10 * 60
+        }
+
+        assertEquals(TimesOfDay(), repository.settings.first().timesOfDay)
+    }
+
+    @Test
     fun `unknown stored guideline falls back to the default`() = scope.runTest {
         dataStore.edit { it[stringPreferencesKey("guideline")] = "WHO_1999" }
 
