@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#B3261E</color>
+    <!-- Category bands (CL-1), from low to the most severe category. -->
+    <color name="category_low">#1565C0</color>
+    <color name="category_normal">#2E7D32</color>
+    <color name="category_elevated">#A67C00</color>
+    <color name="category_raised">#E65100</color>
+    <color name="category_high">#C62828</color>
+    <color name="category_severe">#6A1B9A</color>
 </resources>

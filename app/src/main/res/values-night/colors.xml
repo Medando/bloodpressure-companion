@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="category_low">#90CAF9</color>
+    <color name="category_normal">#81C784</color>
+    <color name="category_elevated">#FFE082</color>
+    <color name="category_raised">#FFB74D</color>
+    <color name="category_high">#E57373</color>
+    <color name="category_severe">#CE93D8</color>
+</resources>

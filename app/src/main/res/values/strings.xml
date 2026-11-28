@@ -6,6 +6,12 @@
     <string name="nav_export">Export</string>
     <string name="nav_settings">Settings</string>
     <string name="placeholder_not_implemented">Not implemented yet</string>
+    <string name="readings_empty_title">No readings yet</string>
+    <string name="readings_empty_text">Tap + to add your first reading.</string>
+    <string name="readings_date_time" translatable="false">%1$s, %2$s</string>
+    <string name="readings_pressure">%1$d/%2$d mmHg</string>
+    <string name="readings_pulse">%1$d bpm</string>
+    <string name="readings_no_comment">No comment</string>
     <string name="reading_editor_title_new">New reading</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
