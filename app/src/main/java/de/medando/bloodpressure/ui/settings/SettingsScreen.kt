@@ -65,12 +65,13 @@ private val FIRST_DAY_OPTIONS = listOf(null, DayOfWeek.MONDAY, DayOfWeek.SATURDA
 
 /** Stateful entry point: wires the ViewModel to [SettingsContent]. */
 @Composable
-fun SettingsScreen(viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(onManageDevices: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     SettingsContent(
         uiState = uiState,
         onFirstDayOfWeekChange = viewModel::onFirstDayOfWeekChange,
         onTimeOfDayStartChange = viewModel::onTimeOfDayStartChange,
+        onManageDevices = onManageDevices,
     )
 }
 
@@ -81,6 +82,7 @@ fun SettingsContent(
     uiState: SettingsUiState,
     onFirstDayOfWeekChange: (DayOfWeek?) -> Unit,
     onTimeOfDayStartChange: (TimeOfDay, LocalTime) -> Unit,
+    onManageDevices: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Pinned: the bar stays in place and takes on a container colour while the rows scroll beneath it.
@@ -99,6 +101,7 @@ fun SettingsContent(
                 .consumeWindowInsets(innerPadding)
                 .verticalScroll(rememberScrollState()),
         ) {
+            PreferenceRow(title = stringResource(R.string.devices_title), onClick = onManageDevices)
             FirstDayOfWeekPreference(uiState.settings.firstDayOfWeek, onFirstDayOfWeekChange)
             TimesOfDayPreferences(uiState.settings.timesOfDay, onTimeOfDayStartChange)
         }
@@ -232,11 +235,11 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun PreferenceRow(title: String, value: String, onClick: () -> Unit) {
+private fun PreferenceRow(title: String, onClick: () -> Unit, value: String? = null) {
     ListItem(
         headlineContent = { Text(title) },
         modifier = Modifier.clickable(onClick = onClick),
-        supportingContent = { Text(value) },
+        supportingContent = value?.let { { Text(it) } },
     )
 }
 

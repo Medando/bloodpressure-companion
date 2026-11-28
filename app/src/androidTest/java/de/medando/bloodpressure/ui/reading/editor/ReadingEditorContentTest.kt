@@ -73,6 +73,8 @@ class ReadingEditorContentTest {
                 onTimeChange = { events += "time $it" },
                 onSiteChange = { events += "site $it" },
                 onPositionChange = { events += "position $it" },
+                onDeviceChange = { events += "device $it" },
+                onManageDevices = { events += "manage devices" },
                 onSleepChange = { field, text ->
                     events += "sleep $field $text"
                     uiState = uiState.copy(sleep = uiState.sleep + (field to text))
@@ -249,6 +251,33 @@ class ReadingEditorContentTest {
         compose.onNodeWithText(string(R.string.position_lying_tilted_left)).performClick()
 
         assertEquals(listOf("site INTRA_ARTERIAL", "position null", "position LYING_TILTED_LEFT"), events)
+    }
+
+    @Test
+    fun deviceOffersListNoneAndManage() {
+        setContent(defaultState.copy(device = "Omron", devices = listOf("Beurer", "Omron")))
+        compose.onNodeWithText("Omron").assertExists()
+
+        compose.onNodeWithText(string(R.string.field_device)).performScrollTo().performClick()
+        compose.onNode(hasText("Omron") and isSelected()).assertExists()
+        compose.onNodeWithText("Beurer").performClick()
+        compose.onNodeWithText(string(R.string.field_device)).performClick()
+        compose.onNodeWithContentDescription(string(R.string.option_none_description)).performClick()
+        compose.onNodeWithText(string(R.string.field_device)).performClick()
+        compose.onNodeWithText(string(R.string.action_manage_devices)).performClick()
+
+        assertEquals(listOf("device Beurer", "device null", "manage devices"), events)
+        compose.onNodeWithText(string(R.string.action_manage_devices)).assertDoesNotExist()
+    }
+
+    @Test
+    fun deviceMissingFromTheListIsOfferedAsSelected() {
+        setContent(defaultState.copy(device = "Cuff", devices = listOf("Omron")))
+
+        compose.onNodeWithText(string(R.string.field_device)).performScrollTo().performClick()
+
+        compose.onNode(hasText("Cuff") and isSelected()).assertExists()
+        compose.onNodeWithText("Omron").assertIsNotSelected()
     }
 
     @Test

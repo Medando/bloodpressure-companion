@@ -45,6 +45,7 @@ class SettingsContentTest {
 
     private val events = mutableListOf<DayOfWeek?>()
     private val timeEvents = mutableListOf<Pair<TimeOfDay, LocalTime>>()
+    private var manageDevicesClicks = 0
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
 
@@ -73,6 +74,7 @@ class SettingsContentTest {
                     uiState = uiState,
                     onFirstDayOfWeekChange = { events += it },
                     onTimeOfDayStartChange = { timeOfDay, start -> timeEvents += timeOfDay to start },
+                    onManageDevices = { manageDevicesClicks++ },
                 )
             }
         }
@@ -85,6 +87,15 @@ class SettingsContentTest {
         compose.onNodeWithText(string(R.string.nav_settings)).assertExists()
         compose.onNodeWithText(string(R.string.settings_first_day_of_week)).assertExists()
         compose.onNodeWithText(systemDefault).assertExists()
+    }
+
+    @Test
+    fun devicesRowOpensDeviceList() {
+        setContent(firstDayOfWeek = null)
+
+        compose.onNodeWithText(string(R.string.devices_title)).performClick()
+
+        assertEquals(1, manageDevicesClicks)
     }
 
     @Test

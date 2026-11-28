@@ -39,6 +39,19 @@
     <string name="field_sleep_hours">Sleep (hours)</string>
     <string name="field_sleep_minutes">Sleep (minutes)</string>
     <string name="field_comment">Comment</string>
+    <string name="field_device">Device</string>
+    <string name="action_manage_devices">Manage devices</string>
+    <string name="devices_title">Measuring devices</string>
+    <string name="devices_empty">No devices yet. Add the devices you measure with to pick them when recording.</string>
+    <string name="action_back">Back</string>
+    <string name="action_add">Add</string>
+    <string name="action_add_device">Add device</string>
+    <string name="field_device_name">Name</string>
+    <string name="error_device_exists">This device is already on the list</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_delete_device">Delete %1$s</string>
+    <string name="devices_delete_title">Delete device?</string>
+    <string name="devices_delete_text">“%1$s” will be removed from the list. Readings taken with it keep it.</string>
     <string name="option_none" translatable="false">–</string>
     <string name="option_none_description">None</string>
     <string name="site_right_arm">Right arm</string>

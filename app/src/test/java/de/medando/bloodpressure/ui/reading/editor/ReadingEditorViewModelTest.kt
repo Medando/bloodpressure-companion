@@ -4,11 +4,14 @@ import androidx.lifecycle.SavedStateHandle
 import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.domain.repository.DeviceRepository
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -48,6 +51,18 @@ class ReadingEditorViewModelTest {
         }
     }
 
+    private class FakeDeviceRepository : DeviceRepository {
+        /** `null` until the stored list is read. */
+        val names = MutableStateFlow<List<String>?>(emptyList())
+        override fun observeAll(): Flow<List<String>> = names.filterNotNull()
+        override suspend fun add(name: String) {
+            names.value = (names.value.orEmpty() + name).distinct().sorted()
+        }
+        override suspend fun delete(name: String) {
+            names.value = names.value.orEmpty() - name
+        }
+    }
+
     private var now = Instant.parse("2026-11-14T07:30:00Z")
     private var zone: ZoneId = ZoneId.of("Europe/Berlin")
     private val latest = Reading(
@@ -64,6 +79,7 @@ class ReadingEditorViewModelTest {
     )
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeReadingRepository()
+    private val devices = FakeDeviceRepository()
     private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: ReadingEditorViewModel
 
@@ -75,7 +91,7 @@ class ReadingEditorViewModelTest {
 
     /** Creates the ViewModel without running the pre-fill. */
     private fun newViewModel(handle: SavedStateHandle = savedStateHandle) =
-        ReadingEditorViewModel(handle, repository, Clock.fixed(now, ZoneOffset.UTC)) { zone }
+        ReadingEditorViewModel(handle, repository, devices, Clock.fixed(now, ZoneOffset.UTC)) { zone }
 
     /** Creates the ViewModel and lets the pre-fill complete. */
     private fun createViewModel(handle: SavedStateHandle = savedStateHandle) =
@@ -106,6 +122,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `pre-fills values, site, position and device from the latest reading`() {
+        devices.names.value = listOf("Cuff")
         repository.latest = latest
         viewModel = createViewModel(SavedStateHandle())
 
@@ -117,6 +134,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `save copies context of the latest reading but not comment, sleep and time`() = runTest {
+        devices.names.value = listOf("Cuff")
         repository.latest = latest
         viewModel = createViewModel(SavedStateHandle())
         viewModel.onValueChange(ValueField.PULSE, "61")
@@ -143,6 +161,7 @@ class ReadingEditorViewModelTest {
     @Test
     fun `a completed load is not repeated after restore`() {
         val handle = SavedStateHandle()
+        devices.names.value = listOf("Cuff")
         repository.latest = latest
         viewModel = createViewModel(handle)
         viewModel.onValueChange(ValueField.SYSTOLIC, "130")
@@ -159,6 +178,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `restore before the load finished loads again`() {
+        devices.names.value = listOf("Cuff")
         repository.latest = latest
         val handle = SavedStateHandle(mapOf(ValueField.SYSTOLIC.name to "130"))
 
@@ -423,5 +443,134 @@ class ReadingEditorViewModelTest {
         assertEquals(BodyPosition.RECLINING, restored.position)
         assertEquals(mapOf(SleepField.HOURS to "8", SleepField.MINUTES to ""), restored.sleep)
         assertEquals("before breakfast", restored.comment)
+    }
+
+    @Test
+    fun `offers the device list`() {
+        devices.names.value = listOf("Beurer", "Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(listOf("Beurer", "Omron"), state.devices)
+        assertEquals(listOf("Beurer", "Omron"), state.deviceOptions)
+    }
+
+    @Test
+    fun `pre-fill skips a device no longer on the list`() {
+        devices.names.value = listOf("Beurer", "Omron")
+        repository.latest = latest
+        viewModel = createViewModel(SavedStateHandle())
+
+        assertNull(state.device)
+        assertEquals(listOf("Beurer", "Omron"), state.deviceOptions)
+        assertEquals(MeasurementSite.LEFT_WRIST, state.site)
+    }
+
+    @Test
+    fun `pre-fill waits for the device list`() {
+        devices.names.value = null
+        repository.latest = latest
+        viewModel = createViewModel(SavedStateHandle())
+        assertTrue(state.isLoading)
+
+        devices.names.value = listOf("Cuff")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(state.isLoading)
+        assertEquals("Cuff", state.device)
+    }
+
+    @Test
+    fun `a device missing from the list is offered, kept and added on save`() = runTest {
+        // As for an edited reading (IN-5) whose device is not on the list.
+        devices.names.value = listOf("Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onDeviceChange("Cuff")
+        assertEquals(listOf("Cuff", "Omron"), state.deviceOptions)
+
+        devices.names.value = emptyList()
+        advanceUntilIdle()
+        assertEquals("Cuff", state.device)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(listOf("Cuff"), devices.names.value)
+        assertEquals("Cuff", repository.saved.single().device)
+    }
+
+    @Test
+    fun `save without a device leaves the list unchanged`() = runTest {
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), devices.names.value)
+        assertNull(repository.saved.single().device)
+    }
+
+    @Test
+    fun `device can be selected, cleared and is restored from saved state`() {
+        devices.names.value = listOf("Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.onDeviceChange("Omron")
+        assertEquals("Omron", state.device)
+        assertEquals("Omron", newViewModel().uiState.value.device)
+
+        viewModel.onDeviceChange(null)
+        assertNull(state.device)
+        assertNull(newViewModel().uiState.value.device)
+    }
+
+    @Test
+    fun `deleting the selected device clears the selection`() {
+        devices.names.value = listOf("Beurer", "Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onDeviceChange("Omron")
+
+        devices.names.value = listOf("Beurer")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(state.device)
+        assertEquals(listOf("Beurer"), state.deviceOptions)
+    }
+
+    @Test
+    fun `deleting another device keeps the selection`() {
+        devices.names.value = listOf("Beurer", "Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onDeviceChange("Omron")
+
+        devices.names.value = listOf("Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Omron", state.device)
+    }
+
+    @Test
+    fun `deleting the selected device clears it also after restore`() {
+        devices.names.value = listOf("Beurer", "Omron")
+        dispatcher.scheduler.advanceUntilIdle()
+        viewModel.onDeviceChange("Omron")
+
+        viewModel = newViewModel()
+        devices.names.value = listOf("Beurer")
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(state.device)
+    }
+
+    @Test
+    fun `deleting a pre-filled device clears it, also after restore`() {
+        devices.names.value = listOf("Cuff")
+        repository.latest = latest
+        val handle = SavedStateHandle()
+        viewModel = createViewModel(handle)
+        assertEquals("Cuff", state.device)
+
+        viewModel = newViewModel(handle)
+        devices.names.value = emptyList()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(state.device)
     }
 }

@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.domain.repository.DeviceRepository
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.text.Collator
 import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -45,6 +47,8 @@ data class ReadingEditorUiState(
     val site: MeasurementSite? = null,
     val position: BodyPosition? = null,
     val device: String? = null,
+    /** The stored device list, alphabetical. */
+    val devices: List<String> = emptyList(),
     val sleep: Map<SleepField, String> = SleepField.entries.associateWith { "" },
     val comment: String = "",
     /** True until the initial values are loaded; the form is hidden meanwhile. */
@@ -59,6 +63,10 @@ data class ReadingEditorUiState(
     val canSave: Boolean
         get() = !isLoading && !isSaving && !isSaved &&
             ValueField.entries.all(::isValid) && SleepField.entries.all(::isValid) && isSleepWithinDay
+
+    /** The device list, plus the selected device if it isn't on it (e.g. on an edited reading). */
+    val deviceOptions: List<String>
+        get() = if (device == null || device in devices) devices else (devices + device).sortedWith(Collator.getInstance())
 
     /** Empty parts count as zero; a zero total means no sleep was recorded. */
     val sleepDuration: Duration? get() = sleepTotal.takeIf { it.isPositive() }
@@ -78,6 +86,7 @@ data class ReadingEditorUiState(
 class ReadingEditorViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
     private val readings: ReadingRepository,
+    private val devices: DeviceRepository,
     clock: Clock,
     private val zone: Provider<ZoneId>,
 ) : ViewModel() {
@@ -106,17 +115,35 @@ class ReadingEditorViewModel @Inject constructor(
     val uiState: StateFlow<ReadingEditorUiState> = _uiState.asStateFlow()
 
     init {
-        if (_uiState.value.isLoading) viewModelScope.launch { prefill(readings.observeLatest().first()) }
+        if (_uiState.value.isLoading) {
+            // Waits for both, as the device list may arrive after the latest reading.
+            viewModelScope.launch { prefill(readings.observeLatest().first(), devices.observeAll().first()) }
+        }
+        viewModelScope.launch {
+            devices.observeAll().collect { list ->
+                // Deleting the selected device (via "Manage devices") clears the selection; a device of an
+                // edited reading that was never on the list stays.
+                val device = _uiState.value.device
+                when {
+                    device == null -> Unit
+                    device in list -> savedStateHandle[KEY_DEVICE_LISTED] = true
+                    savedStateHandle.get<Boolean>(KEY_DEVICE_LISTED) == true -> onDeviceChange(null)
+                }
+                _uiState.update { it.copy(devices = list) }
+            }
+        }
     }
 
-    /** Copies values, site, position and device of [latest]; comment and sleep are not carried over. */
-    private fun prefill(latest: Reading?) {
+    /**
+     * Copies values, site, position and device of [latest]; comment and sleep are not carried over. A device
+     * no longer on [listed] is not, so a deleted device stays deleted.
+     */
+    private fun prefill(latest: Reading?, listed: List<String>) {
         if (latest != null) {
             ValueField.entries.forEach { setValue(it, it.of(latest).toString()) }
             onSiteChange(latest.site)
             onPositionChange(latest.position)
-            savedStateHandle[KEY_DEVICE] = latest.device
-            _uiState.update { it.copy(device = latest.device) }
+            setDevice(latest.device?.takeIf { it in listed }, isListed = true)
         }
         savedStateHandle[KEY_LOADED] = true
         _uiState.update { it.copy(isLoading = false) }
@@ -156,6 +183,14 @@ class ReadingEditorViewModel @Inject constructor(
         _uiState.update { it.copy(position = position) }
     }
 
+    fun onDeviceChange(device: String?) = setDevice(device, isListed = device in _uiState.value.devices)
+
+    private fun setDevice(device: String?, isListed: Boolean) {
+        savedStateHandle[KEY_DEVICE] = device
+        savedStateHandle[KEY_DEVICE_LISTED] = device != null && isListed
+        _uiState.update { it.copy(device = device) }
+    }
+
     fun onSleepChange(field: SleepField, text: String) {
         val digits = text.filter(Char::isDigit).take(MAX_SLEEP_DIGITS)
         savedStateHandle[field.key] = digits
@@ -173,6 +208,8 @@ class ReadingEditorViewModel @Inject constructor(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             // A failing local insert is a bug, not a user-recoverable state: let it crash.
+            // A device on the reading is always on the list, also one an edited reading brought along (IN-4).
+            state.device?.let { devices.add(it) }
             readings.save(
                 Reading(
                     measuredAt = ZonedDateTime.ofLocal(state.measuredAt, zone.get(), preferredOffset).toInstant(),
@@ -200,6 +237,8 @@ class ReadingEditorViewModel @Inject constructor(
         const val KEY_SITE = "site"
         const val KEY_POSITION = "position"
         const val KEY_DEVICE = "device"
+        /** Whether the selected device has been on the list, kept so a restored editor still clears it on deletion. */
+        const val KEY_DEVICE_LISTED = "device_listed"
         const val KEY_COMMENT = "comment"
         const val KEY_LOADED = "loaded"
     }

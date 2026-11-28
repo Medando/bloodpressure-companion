@@ -26,6 +26,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -90,6 +91,7 @@ import java.time.format.FormatStyle
 @Composable
 fun ReadingEditorScreen(
     onDone: () -> Unit,
+    onManageDevices: () -> Unit,
     viewModel: ReadingEditorViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +107,8 @@ fun ReadingEditorScreen(
         onTimeChange = viewModel::onTimeChange,
         onSiteChange = viewModel::onSiteChange,
         onPositionChange = viewModel::onPositionChange,
+        onDeviceChange = viewModel::onDeviceChange,
+        onManageDevices = onManageDevices,
         onSleepChange = viewModel::onSleepChange,
         onCommentChange = viewModel::onCommentChange,
         onSave = viewModel::save,
@@ -122,6 +126,8 @@ fun ReadingEditorContent(
     onTimeChange: (LocalTime) -> Unit,
     onSiteChange: (MeasurementSite?) -> Unit,
     onPositionChange: (BodyPosition?) -> Unit,
+    onDeviceChange: (String?) -> Unit,
+    onManageDevices: () -> Unit,
     onSleepChange: (SleepField, String) -> Unit,
     onCommentChange: (String) -> Unit,
     onSave: () -> Unit,
@@ -187,6 +193,15 @@ fun ReadingEditorContent(
                     options = BodyPosition.entries,
                     optionLabel = { stringResource(it.label) },
                     onSelect = onPositionChange,
+                )
+                ChoiceInput(
+                    label = stringResource(R.string.field_device),
+                    selected = uiState.device,
+                    options = uiState.deviceOptions,
+                    optionLabel = { it },
+                    onSelect = onDeviceChange,
+                    action = stringResource(R.string.action_manage_devices),
+                    onAction = onManageDevices,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     SleepField.entries.forEach { field ->
@@ -397,7 +412,7 @@ private fun PickerField(
     }
 }
 
-/** Single choice with a leading "none" entry; an empty field means none. */
+/** Single choice with a leading "none" entry; an empty field means none. An optional [action] ends the menu. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun <T> ChoiceInput(
@@ -407,6 +422,8 @@ private fun <T> ChoiceInput(
     optionLabel: @Composable (T) -> String,
     onSelect: (T?) -> Unit,
     modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     ExposedDropdownMenuBox(
@@ -448,6 +465,17 @@ private fun <T> ChoiceInput(
                         expanded = false
                         onSelect(option)
                     },
+                )
+            }
+            if (action != null) {
+                HorizontalDivider()
+                DropdownMenuItem(
+                    text = { Text(action) },
+                    onClick = {
+                        expanded = false
+                        onAction()
+                    },
+                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
             }
         }
