@@ -1,6 +1,5 @@
 package de.medando.bloodpressure.ui
 
-import android.app.LocaleManager
 import android.content.Context
 import android.icu.text.DateFormat as IcuDateFormat
 import android.icu.util.TimeZone
@@ -17,16 +16,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.systemLocale
 import java.time.LocalTime
 import java.util.Date
 import java.util.Locale
-
-/**
- * The device's locale with its regional preferences. With a per-app language the configuration locale is
- * the app's, which says nothing about the user's calendar.
- */
-internal fun systemLocale(context: Context): Locale =
-    context.getSystemService(LocaleManager::class.java).systemLocales[0]
 
 /**
  * The device's 12/24-hour choice. Its "use locale default" follows the system locale, not a per-app language,

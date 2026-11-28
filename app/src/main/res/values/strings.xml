@@ -80,4 +80,26 @@
         <item quantity="one">Enter at most %1$d hour in total</item>
         <item quantity="other">Enter at most %1$d hours in total</item>
     </plurals>
+    <string name="analysis_period">Period</string>
+    <string name="analysis_time_of_day">Time of day</string>
+    <string name="period_today">Today</string>
+    <string name="period_current_week">This week</string>
+    <string name="period_last_7_days">Last 7 days</string>
+    <string name="period_current_month">This month</string>
+    <string name="period_last_30_days">Last 30 days</string>
+    <string name="period_current_year">This year</string>
+    <string name="period_last_365_days">Last 365 days</string>
+    <string name="period_all">All</string>
+    <string name="time_of_day_all">All</string>
+    <string name="time_of_day_morning">Morning</string>
+    <string name="time_of_day_afternoon">Afternoon</string>
+    <string name="time_of_day_evening">Evening</string>
+    <string name="time_of_day_night">Night</string>
+    <string name="analysis_tab_chart">Chart</string>
+    <string name="analysis_tab_statistics">Statistics</string>
+    <string name="analysis_tab_distribution">Distribution</string>
+    <plurals name="analysis_reading_count">
+        <item quantity="one">%1$d reading</item>
+        <item quantity="other">%1$d readings</item>
+    </plurals>
 </resources>

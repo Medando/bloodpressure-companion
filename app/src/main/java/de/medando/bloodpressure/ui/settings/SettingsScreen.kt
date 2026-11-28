@@ -51,9 +51,9 @@ import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
+import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.TimePickerModeToggle
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
-import de.medando.bloodpressure.ui.systemLocale
 import de.medando.bloodpressure.ui.timeFormatter
 import java.time.DayOfWeek
 import java.time.LocalTime

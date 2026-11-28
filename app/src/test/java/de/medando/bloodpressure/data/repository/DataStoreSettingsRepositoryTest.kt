@@ -6,9 +6,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import de.medando.bloodpressure.domain.model.AnalysisSelection
+import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.Period
+import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
+import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -50,6 +55,7 @@ class DataStoreSettingsRepositoryTest {
         name = "Ada Lovelace",
         dateOfBirth = LocalDate.of(1960, 2, 29),
         disclaimerAccepted = true,
+        analysis = AnalysisSelection(ReadingFilter(Period.CURRENT_WEEK, TimeOfDay.NIGHT), AnalysisTab.DISTRIBUTION),
     )
 
     @Test
@@ -148,5 +154,35 @@ class DataStoreSettingsRepositoryTest {
         dataStore.edit { it[stringPreferencesKey("guideline")] = "WHO_1999" }
 
         assertEquals(Guideline.ESC_2024, repository.settings.first().guideline)
+    }
+
+    @Test
+    fun `analysis selection is stored by name`() = scope.runTest {
+        repository.update { custom }
+
+        assertEquals(
+            mapOf("analysis_period" to "CURRENT_WEEK", "analysis_time_of_day" to "NIGHT", "analysis_tab" to "DISTRIBUTION"),
+            dataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys { it.startsWith("analysis_") },
+        )
+    }
+
+    @Test
+    fun `any time of day removes the stored one`() = scope.runTest {
+        repository.update { custom }
+        repository.update { it.copy(analysis = it.analysis.copy(filter = it.analysis.filter.copy(timeOfDay = null))) }
+
+        assertNull(repository.settings.first().analysis.filter.timeOfDay)
+        assertTrue("analysis_time_of_day" !in storedKeys())
+    }
+
+    @Test
+    fun `unknown stored analysis selection falls back to the defaults`() = scope.runTest {
+        dataStore.edit {
+            it[stringPreferencesKey("analysis_period")] = "LAST_YEAR"
+            it[stringPreferencesKey("analysis_time_of_day")] = "NOON"
+            it[stringPreferencesKey("analysis_tab")] = "WEIGHT"
+        }
+
+        assertEquals(AnalysisSelection(), repository.settings.first().analysis)
     }
 }

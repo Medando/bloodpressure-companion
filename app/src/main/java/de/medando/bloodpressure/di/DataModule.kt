@@ -21,9 +21,17 @@ import de.medando.bloodpressure.data.repository.RoomReadingRepository
 import de.medando.bloodpressure.domain.repository.DeviceRepository
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
+import de.medando.bloodpressure.systemLocale
 import java.time.Clock
 import java.time.ZoneId
+import java.util.Locale
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/** [systemLocale], not the app's configuration locale, which follows a per-app language. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SystemLocale
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -55,6 +63,11 @@ object DataModule {
     /** The device time zone at the time of the call; inject a `Provider` to follow later changes. */
     @Provides
     fun zone(): ZoneId = ZoneId.systemDefault()
+
+    /** The device locale with its regional preferences at the time of the call; inject a `Provider` to follow changes. */
+    @Provides
+    @SystemLocale
+    fun locale(@ApplicationContext context: Context): Locale = systemLocale(context)
 }
 
 @Module

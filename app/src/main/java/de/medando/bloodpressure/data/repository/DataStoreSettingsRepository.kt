@@ -8,9 +8,14 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import de.medando.bloodpressure.domain.model.AnalysisSelection
+import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.Period
+import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
+import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.Flow
@@ -47,6 +52,9 @@ class DataStoreSettingsRepository @Inject constructor(
         val name = stringPreferencesKey("name")
         val dateOfBirth = longPreferencesKey("date_of_birth_epoch_day")
         val disclaimerAccepted = booleanPreferencesKey("disclaimer_accepted")
+        val analysisPeriod = stringPreferencesKey("analysis_period")
+        val analysisTimeOfDay = stringPreferencesKey("analysis_time_of_day")
+        val analysisTab = stringPreferencesKey("analysis_tab")
     }
 
     private fun Preferences.toSettings(): Settings {
@@ -65,15 +73,24 @@ class DataStoreSettingsRepository @Inject constructor(
                 evening = time(Keys.evening, defaults.evening),
                 night = time(Keys.night, defaults.night),
             ).takeIf { it.isValid } ?: defaults,
-            guideline = this[Keys.guideline]
-                ?.let { stored -> Guideline.entries.firstOrNull { it.name == stored } }
-                ?: DEFAULTS.guideline,
+            guideline = enum<Guideline>(Keys.guideline) ?: DEFAULTS.guideline,
             targetRange = if (sys != null && dia != null) TargetRange(sys, dia) else null,
             name = this[Keys.name],
             dateOfBirth = this[Keys.dateOfBirth]?.let(LocalDate::ofEpochDay),
             disclaimerAccepted = this[Keys.disclaimerAccepted] ?: DEFAULTS.disclaimerAccepted,
+            analysis = AnalysisSelection(
+                filter = ReadingFilter(
+                    period = enum<Period>(Keys.analysisPeriod) ?: DEFAULTS.analysis.filter.period,
+                    timeOfDay = enum<TimeOfDay>(Keys.analysisTimeOfDay),
+                ),
+                tab = enum<AnalysisTab>(Keys.analysisTab) ?: DEFAULTS.analysis.tab,
+            ),
         )
     }
+
+    /** `null` if absent or unknown. */
+    private inline fun <reified E : Enum<E>> Preferences.enum(key: Preferences.Key<String>): E? =
+        this[key]?.let { stored -> enumValues<E>().firstOrNull { it.name == stored } }
 
     private fun MutablePreferences.write(s: Settings) {
         fun <T> set(key: Preferences.Key<T>, value: T?) {
@@ -93,5 +110,8 @@ class DataStoreSettingsRepository @Inject constructor(
         set(Keys.name, s.name?.trim()?.takeIf { it.isNotEmpty() })
         set(Keys.dateOfBirth, s.dateOfBirth?.toEpochDay())
         set(Keys.disclaimerAccepted, s.disclaimerAccepted.takeIf { it != DEFAULTS.disclaimerAccepted })
+        set(Keys.analysisPeriod, s.analysis.filter.period.takeIf { it != DEFAULTS.analysis.filter.period }?.name)
+        set(Keys.analysisTimeOfDay, s.analysis.filter.timeOfDay?.name)
+        set(Keys.analysisTab, s.analysis.tab.takeIf { it != DEFAULTS.analysis.tab }?.name)
     }
 }

@@ -78,4 +78,26 @@
         <item quantity="one">Insgesamt höchstens %1$d Stunde eingeben</item>
         <item quantity="other">Insgesamt höchstens %1$d Stunden eingeben</item>
     </plurals>
+    <string name="analysis_period">Zeitraum</string>
+    <string name="analysis_time_of_day">Tageszeit</string>
+    <string name="period_today">Heute</string>
+    <string name="period_current_week">Diese Woche</string>
+    <string name="period_last_7_days">Letzte 7 Tage</string>
+    <string name="period_current_month">Dieser Monat</string>
+    <string name="period_last_30_days">Letzte 30 Tage</string>
+    <string name="period_current_year">Dieses Jahr</string>
+    <string name="period_last_365_days">Letzte 365 Tage</string>
+    <string name="period_all">Gesamt</string>
+    <string name="time_of_day_all">Alle</string>
+    <string name="time_of_day_morning">Morgen</string>
+    <string name="time_of_day_afternoon">Nachmittag</string>
+    <string name="time_of_day_evening">Abend</string>
+    <string name="time_of_day_night">Nacht</string>
+    <string name="analysis_tab_chart">Diagramm</string>
+    <string name="analysis_tab_statistics">Statistik</string>
+    <string name="analysis_tab_distribution">Verteilung</string>
+    <plurals name="analysis_reading_count">
+        <item quantity="one">%1$d Messwert</item>
+        <item quantity="other">%1$d Messwerte</item>
+    </plurals>
 </resources>
