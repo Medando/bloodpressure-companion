@@ -37,6 +37,7 @@ class ReadingsViewModelTest {
         val all = MutableStateFlow<List<Reading>?>(null)
         override fun observeAll(): Flow<List<Reading>> = all.filterNotNull()
         override fun observeLatest(): Flow<Reading?> = emptyFlow()
+        override fun observe(id: Long): Flow<Reading?> = emptyFlow()
         override suspend fun get(id: Long): Reading? = null
         override suspend fun save(reading: Reading): Long = reading.id
         override suspend fun delete(id: Long) = Unit

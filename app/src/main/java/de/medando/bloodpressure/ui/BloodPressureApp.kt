@@ -18,12 +18,14 @@ import de.medando.bloodpressure.ui.device.DevicesScreen
 import de.medando.bloodpressure.ui.navigation.AnalysisRoute
 import de.medando.bloodpressure.ui.navigation.DevicesRoute
 import de.medando.bloodpressure.ui.navigation.ExportRoute
+import de.medando.bloodpressure.ui.navigation.ReadingDetailRoute
 import de.medando.bloodpressure.ui.navigation.ReadingEditorRoute
 import de.medando.bloodpressure.ui.navigation.ReadingsRoute
 import de.medando.bloodpressure.ui.navigation.SettingsRoute
 import de.medando.bloodpressure.ui.navigation.TopLevelDestination
 import de.medando.bloodpressure.ui.navigation.rememberNavigationState
 import de.medando.bloodpressure.ui.navigation.toEntries
+import de.medando.bloodpressure.ui.reading.detail.ReadingDetailScreen
 import de.medando.bloodpressure.ui.reading.editor.ReadingEditorScreen
 import de.medando.bloodpressure.ui.reading.list.ReadingsScreen
 import de.medando.bloodpressure.ui.settings.SettingsScreen
@@ -55,7 +57,13 @@ fun BloodPressureApp() {
             entries = navigation.toEntries(
                 entryProvider<NavKey> {
                     entry<ReadingsRoute> {
-                        ReadingsScreen(onAddReading = { navigation.navigate(ReadingEditorRoute) })
+                        ReadingsScreen(
+                            onAddReading = { navigation.navigate(ReadingEditorRoute) },
+                            onOpenReading = { navigation.navigate(ReadingDetailRoute(it)) },
+                        )
+                    }
+                    entry<ReadingDetailRoute> { route ->
+                        ReadingDetailScreen(id = route.id, onDone = { navigation.back(from = route) })
                     }
                     entry<ReadingEditorRoute> {
                         ReadingEditorScreen(

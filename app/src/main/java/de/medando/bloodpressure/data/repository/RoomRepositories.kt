@@ -18,6 +18,7 @@ class RoomReadingRepository @Inject constructor(
 ) : ReadingRepository {
     override fun observeAll(): Flow<List<Reading>> = dao.observeAll().map { list -> list.map { it.toDomain() } }
     override fun observeLatest(): Flow<Reading?> = dao.observeLatest().map { it?.toDomain() }
+    override fun observe(id: Long): Flow<Reading?> = dao.observe(id).map { it?.toDomain() }
     override suspend fun get(id: Long): Reading? = dao.get(id)?.toDomain()
 
     override suspend fun save(reading: Reading): Long {

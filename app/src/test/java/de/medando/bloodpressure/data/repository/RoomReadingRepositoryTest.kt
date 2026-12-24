@@ -17,6 +17,7 @@ class RoomReadingRepositoryTest {
         val rows = mutableMapOf<Long, ReadingEntity>()
         override fun observeAll(): Flow<List<ReadingEntity>> = emptyFlow()
         override fun observeLatest(): Flow<ReadingEntity?> = emptyFlow()
+        override fun observe(id: Long): Flow<ReadingEntity?> = emptyFlow()
         override suspend fun get(id: Long) = rows[id]
         override suspend fun delete(id: Long) { rows.remove(id) }
         override suspend fun upsert(reading: ReadingEntity): Long =

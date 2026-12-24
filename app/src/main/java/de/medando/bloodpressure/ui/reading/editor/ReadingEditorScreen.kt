@@ -78,6 +78,7 @@ import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.ui.TimePickerModeToggle
+import de.medando.bloodpressure.ui.reading.label
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
 import java.time.Instant
@@ -534,30 +535,4 @@ private val SleepField.label: Int
     get() = when (this) {
         SleepField.HOURS -> R.string.field_sleep_hours
         SleepField.MINUTES -> R.string.field_sleep_minutes
-    }
-
-@get:StringRes
-private val MeasurementSite.label: Int
-    get() = when (this) {
-        MeasurementSite.RIGHT_ARM -> R.string.site_right_arm
-        MeasurementSite.LEFT_ARM -> R.string.site_left_arm
-        MeasurementSite.RIGHT_THIGH -> R.string.site_right_thigh
-        MeasurementSite.LEFT_THIGH -> R.string.site_left_thigh
-        MeasurementSite.RIGHT_WRIST -> R.string.site_right_wrist
-        MeasurementSite.LEFT_WRIST -> R.string.site_left_wrist
-        MeasurementSite.RIGHT_ANKLE -> R.string.site_right_ankle
-        MeasurementSite.LEFT_ANKLE -> R.string.site_left_ankle
-        MeasurementSite.FINGER -> R.string.site_finger
-        MeasurementSite.TOE -> R.string.site_toe
-        MeasurementSite.INTRA_ARTERIAL -> R.string.site_intra_arterial
-    }
-
-@get:StringRes
-private val BodyPosition.label: Int
-    get() = when (this) {
-        BodyPosition.SITTING -> R.string.position_sitting
-        BodyPosition.STANDING -> R.string.position_standing
-        BodyPosition.RECLINING -> R.string.position_reclining
-        BodyPosition.LYING -> R.string.position_lying
-        BodyPosition.LYING_TILTED_LEFT -> R.string.position_lying_tilted_left
     }

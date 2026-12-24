@@ -8,6 +8,8 @@ interface ReadingRepository {
     /** Newest first. */
     fun observeAll(): Flow<List<Reading>>
     fun observeLatest(): Flow<Reading?>
+    /** `null` while no reading has this id, e.g. after it was deleted. */
+    fun observe(id: Long): Flow<Reading?>
     suspend fun get(id: Long): Reading?
     /**
      * Inserts with a generated id when [Reading.id] is 0. Otherwise updates the row with that id,

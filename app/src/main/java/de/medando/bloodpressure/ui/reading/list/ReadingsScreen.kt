@@ -4,6 +4,7 @@ import android.icu.text.DateFormat
 import android.icu.util.TimeZone
 import androidx.annotation.ColorRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,14 +59,23 @@ import java.util.Locale
 
 /** Stateful entry point: wires the ViewModel to [ReadingsContent]. */
 @Composable
-fun ReadingsScreen(onAddReading: () -> Unit, viewModel: ReadingsViewModel = hiltViewModel()) {
+fun ReadingsScreen(
+    onAddReading: () -> Unit,
+    onOpenReading: (Long) -> Unit,
+    viewModel: ReadingsViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ReadingsContent(uiState = uiState, onAddReading = onAddReading)
+    ReadingsContent(uiState = uiState, onAddReading = onAddReading, onOpenReading = onOpenReading)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ReadingsContent(uiState: ReadingsUiState, onAddReading: () -> Unit, modifier: Modifier = Modifier) {
+fun ReadingsContent(
+    uiState: ReadingsUiState,
+    onAddReading: () -> Unit,
+    onOpenReading: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -86,7 +96,7 @@ fun ReadingsContent(uiState: ReadingsUiState, onAddReading: () -> Unit, modifier
         if (uiState.months.isEmpty()) {
             EmptyState(contentModifier)
         } else {
-            ReadingList(uiState.months, contentModifier)
+            ReadingList(uiState.months, onOpenReading, contentModifier)
         }
     }
 }
@@ -114,7 +124,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ReadingList(months: List<MonthGroup>, modifier: Modifier = Modifier) {
+private fun ReadingList(months: List<MonthGroup>, onOpenReading: (Long) -> Unit, modifier: Modifier = Modifier) {
     val locale = LocalConfiguration.current.locales[0]
     val is24Hour = rememberIs24HourFormat()
     val monthFormat = remember(locale) { monthFormatter(locale) }
@@ -139,6 +149,7 @@ private fun ReadingList(months: List<MonthGroup>, modifier: Modifier = Modifier)
                             dateFormat(item.measuredAt),
                             timeFormat(item.measuredAt.toLocalTime()),
                         ),
+                        onClick = { onOpenReading(item.reading.id) },
                     )
                 }
             }
@@ -161,11 +172,12 @@ private fun MonthHeader(text: String) {
 }
 
 @Composable
-private fun ReadingRow(item: ReadingItem, dateTime: String) {
+private fun ReadingRow(item: ReadingItem, dateTime: String, onClick: () -> Unit) {
     val reading = item.reading
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .height(IntrinsicSize.Min)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
@@ -221,7 +233,7 @@ private fun skeletonFormatter(skeleton: String, locale: Locale): (LocalDateTime)
  * and ACC/AHA stage 1 share one, though their thresholds differ.
  */
 @get:ColorRes
-private val Category.band: Int
+internal val Category.band: Int
     get() = when (this) {
         Category.LOW -> R.color.category_low
         Category.OPTIMAL, Category.NON_ELEVATED, Category.NORMAL -> R.color.category_normal

@@ -108,4 +108,19 @@ class ReadingDaoTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun observe_followsTheRowUntilDeleted() = runTest {
+        val id = dao.upsert(entity(measuredAt = 1_000, systolic = 111))
+        dao.upsert(entity(measuredAt = 2_000, systolic = 122))
+
+        dao.observe(id).test {
+            assertEquals(111, awaitItem()?.systolic)
+            dao.upsert(entity(measuredAt = 1_000, systolic = 115).copy(id = id))
+            assertEquals(115, awaitItem()?.systolic)
+            dao.delete(id)
+            assertNull(awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

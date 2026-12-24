@@ -14,6 +14,7 @@ import kotlinx.serialization.Serializable
 /** Detail screens, shown on top of a tab. */
 @Serializable data object ReadingEditorRoute : NavKey
 @Serializable data object DevicesRoute : NavKey
+@Serializable data class ReadingDetailRoute(val id: Long) : NavKey
 
 /** Tabs of the navigation bar or rail. The first entry is the start destination. */
 enum class TopLevelDestination(

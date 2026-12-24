@@ -13,6 +13,27 @@
     <string name="readings_pulse">%1$d bpm</string>
     <string name="readings_no_comment">No comment</string>
     <string name="reading_editor_title_new">New reading</string>
+    <string name="reading_detail_title">Reading</string>
+    <string name="reading_detail_pressure" translatable="false">%1$d/%2$d</string>
+    <string name="reading_detail_mmhg" translatable="false">%1$d mmHg</string>
+    <string name="field_pulse_pressure">Pulse pressure</string>
+    <string name="field_sleep">Sleep</string>
+    <string name="action_delete_reading">Delete reading</string>
+    <string name="reading_delete_title">Delete reading?</string>
+    <string name="reading_delete_text">This reading will be deleted permanently.</string>
+    <string name="category_name_low">Low</string>
+    <string name="category_name_optimal">Optimal</string>
+    <string name="category_name_non_elevated">Non-elevated</string>
+    <string name="category_name_normal">Normal</string>
+    <string name="category_name_elevated">Elevated</string>
+    <string name="category_name_high_normal">High normal</string>
+    <string name="category_name_hypertension">Hypertension</string>
+    <string name="category_name_grade_1">Grade 1 hypertension</string>
+    <string name="category_name_grade_2">Grade 2 hypertension</string>
+    <string name="category_name_grade_3">Grade 3 hypertension</string>
+    <string name="category_name_stage_1">Stage 1 hypertension</string>
+    <string name="category_name_stage_2">Stage 2 hypertension</string>
+    <string name="category_name_crisis">Hypertensive crisis</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_add_reading">Add reading</string>

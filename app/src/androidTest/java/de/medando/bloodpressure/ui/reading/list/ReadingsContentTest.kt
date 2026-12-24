@@ -38,6 +38,7 @@ class ReadingsContentTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var addClicks = 0
+    private val opened = mutableListOf<Long>()
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
     private fun color(@ColorRes id: Int) = Color(compose.activity.getColor(id))
@@ -70,7 +71,7 @@ class ReadingsContentTest {
     private fun setContent(uiState: ReadingsUiState) {
         compose.setContent {
             MaterialTheme {
-                ReadingsContent(uiState = uiState, onAddReading = { addClicks++ })
+                ReadingsContent(uiState = uiState, onAddReading = { addClicks++ }, onOpenReading = { opened += it })
             }
         }
     }
@@ -118,6 +119,16 @@ class ReadingsContentTest {
         val order = listOf(novemberHeader, novemberRow, octoberHeader, octoberRow).map { it.top }
         assertEquals(order.sorted(), order)
         compose.onNodeWithText(string(R.string.readings_empty_title)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingARowOpensThatReading() {
+        setContent(loaded)
+
+        compose.onNodeWithText(dateTime(october)).performClick()
+        compose.onNodeWithText("after coffee").performClick()
+
+        assertEquals(listOf(1L, 2L), opened)
     }
 
     @Test

@@ -16,6 +16,9 @@ interface ReadingDao {
     fun observeLatest(): Flow<ReadingEntity?>
 
     @Query("SELECT * FROM reading WHERE id = :id")
+    fun observe(id: Long): Flow<ReadingEntity?>
+
+    @Query("SELECT * FROM reading WHERE id = :id")
     suspend fun get(id: Long): ReadingEntity?
 
     @Upsert

@@ -43,6 +43,7 @@ class ReadingEditorViewModelTest {
         var latest: Reading? = null
         override fun observeAll(): Flow<List<Reading>> = emptyFlow()
         override fun observeLatest(): Flow<Reading?> = flowOf(latest)
+        override fun observe(id: Long): Flow<Reading?> = emptyFlow()
         override suspend fun get(id: Long): Reading? = null
         override suspend fun delete(id: Long) = Unit
         override suspend fun save(reading: Reading): Long {
