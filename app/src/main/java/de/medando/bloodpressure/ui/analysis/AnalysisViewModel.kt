@@ -9,6 +9,7 @@ import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.domain.model.Statistics
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.domain.repository.ReadingRepository
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -34,6 +36,9 @@ data class AnalysisUiState(
     val selection: AnalysisSelection = AnalysisSelection(),
     /** The readings [selection] covers, newest first. */
     val readings: List<Reading> = emptyList(),
+    val statistics: Statistics = Statistics(),
+    /** The stored first day of week, else the locale's; weekday charts start on it. */
+    val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     /** False until the stored selection arrives, so defaults don't flash before the user's choice. */
     val isLoaded: Boolean = false,
 )
@@ -62,13 +67,21 @@ class AnalysisViewModel @Inject constructor(
     val uiState: StateFlow<AnalysisUiState> =
         combine(settings.settings, readings.observeAll(), dayChanges) { settings, all, _ ->
             val zone = zone.get()
+            val firstDayOfWeek = settings.firstDayOfWeek ?: systemFirstDayOfWeek(locale.get())
             val matches = settings.analysis.filter.matcher(
                 today = LocalDate.ofInstant(clock.instant(), zone),
                 zone = zone,
-                firstDayOfWeek = settings.firstDayOfWeek ?: systemFirstDayOfWeek(locale.get()),
+                firstDayOfWeek = firstDayOfWeek,
                 timesOfDay = settings.timesOfDay,
             )
-            AnalysisUiState(selection = settings.analysis, readings = all.filter(matches), isLoaded = true)
+            val filtered = all.filter(matches)
+            AnalysisUiState(
+                selection = settings.analysis,
+                readings = filtered,
+                statistics = Statistics.of(filtered, zone, settings.timesOfDay),
+                firstDayOfWeek = firstDayOfWeek,
+                isLoaded = true,
+            )
         }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalysisUiState())
 
     fun onPeriodChange(period: Period) = updateSelection { it.copy(filter = it.filter.copy(period = period)) }

@@ -6,6 +6,7 @@ import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.Statistics
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.repository.ReadingRepository
@@ -208,5 +209,39 @@ class AnalysisViewModelTest {
 
         advanceTimeBy(2.minutes)
         assertEquals(emptyList<Reading>(), state.readings)
+    }
+
+    @Test
+    fun `statistics cover the filtered readings in the device zone`() = test {
+        assertEquals(Statistics.of(listOf(tonight, thisMorning, sunday), zone, TimesOfDay()), state.statistics)
+        assertEquals(3, state.statistics.total?.count)
+        assertEquals(setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY), state.statistics.byWeekday.keys)
+
+        select(Period.TODAY, TimeOfDay.MORNING)
+        assertEquals(1, state.statistics.total?.count)
+        assertEquals(setOf(TimeOfDay.MORNING), state.statistics.byTimeOfDay.keys)
+    }
+
+    @Test
+    fun `statistics follow the stored time-of-day boundaries`() = test {
+        assertEquals(setOf(TimeOfDay.MORNING, TimeOfDay.EVENING), state.statistics.byTimeOfDay.keys)
+
+        settings.update { it.copy(timesOfDay = TimesOfDay(night = LocalTime.of(21, 0))) }
+        assertEquals(setOf(TimeOfDay.MORNING, TimeOfDay.NIGHT), state.statistics.byTimeOfDay.keys)
+    }
+
+    @Test
+    fun `statistics are empty without readings in the filter`() = test {
+        select(Period.TODAY, TimeOfDay.AFTERNOON)
+
+        assertEquals(Statistics(), state.statistics)
+    }
+
+    @Test
+    fun `exposes the stored first day of week, else the locale's`() = test {
+        assertEquals(DayOfWeek.MONDAY, state.firstDayOfWeek)
+
+        settings.update { it.copy(firstDayOfWeek = DayOfWeek.SATURDAY) }
+        assertEquals(DayOfWeek.SATURDAY, state.firstDayOfWeek)
     }
 }

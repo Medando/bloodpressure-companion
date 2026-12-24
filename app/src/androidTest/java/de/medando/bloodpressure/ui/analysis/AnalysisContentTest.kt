@@ -10,15 +10,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -32,13 +40,17 @@ import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
+import de.medando.bloodpressure.domain.model.Statistics
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.domain.model.TimesOfDay
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 
 /** Tests the stateless screen. Strings come from resources, so the device language doesn't matter. */
 @RunWith(AndroidJUnit4::class)
@@ -235,5 +247,113 @@ class AnalysisContentTest {
         tab(R.string.analysis_tab_statistics).performClick()
 
         assertEquals(listOf("tab DISTRIBUTION", "tab STATISTICS"), events)
+    }
+
+    private val zone = ZoneId.of("Europe/Berlin")
+    private fun reading(local: String, systolic: Int, diastolic: Int, pulse: Int) = Reading(
+        measuredAt = LocalDateTime.parse(local).atZone(zone).toInstant(),
+        systolic = systolic,
+        diastolic = diastolic,
+        pulse = pulse,
+    )
+
+    /** A morning and an evening reading, values distinct across tables. */
+    private val withStatistics = listOf(
+        reading("2026-11-28T07:00", 131, 81, 61),
+        reading("2026-11-28T19:00", 151, 91, 71),
+    ).let { readings ->
+        loaded.copy(
+            selection = AnalysisSelection(tab = AnalysisTab.STATISTICS),
+            readings = readings,
+            statistics = Statistics.of(readings, zone, TimesOfDay()),
+        )
+    }
+
+    private val statistics = loaded.copy(selection = AnalysisSelection(tab = AnalysisTab.STATISTICS))
+    private fun tableTitle(@StringRes value: Int, @StringRes unit: Int) =
+        string(R.string.statistics_table_title, string(value), string(unit))
+    private fun fullScreenButton() = compose.onNodeWithContentDescription(string(R.string.action_full_screen))
+
+    @Test
+    fun statisticsShowTablesPerValueByTimeOfDayAndTotal() {
+        setContent(withStatistics)
+
+        compose.onNodeWithText(tableTitle(R.string.field_systolic, R.string.unit_mmhg)).assertExists()
+        compose.onNodeWithText(tableTitle(R.string.field_diastolic, R.string.unit_mmhg)).assertExists()
+        compose.onNodeWithText(tableTitle(R.string.field_pulse, R.string.unit_pulse)).assertExists()
+        compose.onAllNodesWithText(string(R.string.statistics_max)).assertCountEquals(3)
+        compose.onAllNodesWithText(string(R.string.statistics_mean)).assertCountEquals(3)
+        compose.onAllNodesWithText(string(R.string.statistics_min)).assertCountEquals(3)
+        // Only times of day with readings get a row.
+        compose.onAllNodesWithText(string(R.string.time_of_day_morning)).assertCountEquals(3)
+        compose.onAllNodesWithText(string(R.string.time_of_day_evening)).assertCountEquals(3)
+        compose.onAllNodesWithText(string(R.string.time_of_day_afternoon)).assertCountEquals(0)
+        compose.onAllNodesWithText(string(R.string.statistics_total)).assertCountEquals(3)
+        // Means of the totals, each only in its table.
+        listOf("141", "86", "66").forEach { compose.onAllNodesWithText(it).assertCountEquals(1) }
+        // Morning row and total min of systolic.
+        compose.onAllNodesWithText("131").assertCountEquals(4)
+        compose.onNodeWithText(string(R.string.statistics_by_weekday)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.statistics_chart_explanation)).assertExists()
+        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
+    }
+
+    @Test
+    fun statisticsWithoutReadingsShowEmptyStateAndNoFullScreen() {
+        setContent(statistics)
+
+        compose.onNodeWithText(string(R.string.statistics_empty_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.statistics_empty_text)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.statistics_total)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.statistics_by_weekday)).assertDoesNotExist()
+        fullScreenButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun otherTabsStayPlaceholders() {
+        setContent(withStatistics.copy(selection = AnalysisSelection(tab = AnalysisTab.CHART)))
+
+        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertExists()
+        compose.onNodeWithText(string(R.string.statistics_total)).assertDoesNotExist()
+        fullScreenButton().assertDoesNotExist()
+
+        tab(R.string.analysis_tab_distribution).performClick()
+        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertExists()
+    }
+
+    private fun inDialog(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun fullScreenShowsStatisticsWithTheSelectionAndCloses() {
+        setContent(
+            withStatistics.copy(
+                selection = AnalysisSelection(ReadingFilter(Period.CURRENT_MONTH, TimeOfDay.EVENING), AnalysisTab.STATISTICS),
+            ),
+        )
+
+        fullScreenButton().assertHasClickAction().performClick()
+        inDialog(string(R.string.analysis_tab_statistics)).assertIsDisplayed()
+        inDialog(string(R.string.analysis_selection, string(R.string.period_current_month), string(R.string.time_of_day_evening)))
+            .assertIsDisplayed()
+        inDialog(string(R.string.statistics_by_weekday)).assertIsDisplayed()
+        inDialog(tableTitle(R.string.field_pulse, R.string.unit_pulse)).assertExists()
+
+        compose.onNode(hasContentDescription(string(R.string.action_close)) and hasAnyAncestor(isDialog()))
+            .performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun fullScreenSurvivesRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            MaterialTheme {
+                AnalysisContent(uiState = withStatistics, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+            }
+        }
+
+        fullScreenButton().performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        inDialog(string(R.string.statistics_by_weekday)).assertIsDisplayed()
     }
 }

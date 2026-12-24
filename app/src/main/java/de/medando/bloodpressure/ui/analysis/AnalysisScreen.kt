@@ -15,6 +15,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
@@ -32,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
@@ -73,9 +76,21 @@ fun AnalysisContent(
     onTabChange: (AnalysisTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var statisticsFullScreen by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_analysis)) }) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.nav_analysis)) },
+                actions = {
+                    if (uiState.selection.tab == AnalysisTab.STATISTICS && uiState.statistics.total != null) {
+                        IconButton(onClick = { statisticsFullScreen = true }) {
+                            Icon(painterResource(R.drawable.ic_fullscreen), stringResource(R.string.action_full_screen))
+                        }
+                    }
+                },
+            )
+        },
     ) { innerPadding ->
         if (!uiState.isLoaded) return@Scaffold
         val selection = uiState.selection
@@ -88,14 +103,29 @@ fun AnalysisContent(
         ) {
             SelectionFields(selection, onPeriodChange, onTimeOfDayChange)
             AnalysisTabs(selection.tab, onTabChange)
-            // Until AN-2 to AN-4 fill the tabs.
             Text(
                 text = uiState.readings.size.let { pluralStringResource(R.plurals.analysis_reading_count, it, it) },
                 modifier = Modifier.padding(16.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
-            PlaceholderScreen(selection.tab.label, Modifier.weight(1f))
+            when (selection.tab) {
+                AnalysisTab.STATISTICS -> StatisticsTab(uiState.statistics, uiState.firstDayOfWeek, Modifier.weight(1f))
+                // Until AN-2 and AN-4 fill them.
+                else -> PlaceholderScreen(selection.tab.label, Modifier.weight(1f))
+            }
+        }
+        if (statisticsFullScreen) {
+            StatisticsFullScreen(
+                statistics = uiState.statistics,
+                firstDayOfWeek = uiState.firstDayOfWeek,
+                selection = stringResource(
+                    R.string.analysis_selection,
+                    stringResource(selection.filter.period.label),
+                    stringResource(selection.filter.timeOfDay.label),
+                ),
+                onClose = { statisticsFullScreen = false },
+            )
         }
     }
 }
@@ -247,7 +277,7 @@ private val Period.label: Int
     }
 
 @get:StringRes
-private val TimeOfDay?.label: Int
+internal val TimeOfDay?.label: Int
     get() = when (this) {
         null -> R.string.time_of_day_all
         TimeOfDay.MORNING -> R.string.time_of_day_morning

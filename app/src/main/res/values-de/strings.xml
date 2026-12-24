@@ -128,4 +128,14 @@
     <string name="error_diastolic_below_systolic">Wert unter dem systolischen eingeben</string>
     <string name="action_use_guideline_default">Standard der Leitlinie (%1$d/%2$d)</string>
     <string name="readings_above_target">Über Zielbereich</string>
+    <string name="action_full_screen">Vollbild</string>
+    <string name="action_close">Schließen</string>
+    <string name="statistics_empty_title">Keine Messwerte</string>
+    <string name="statistics_empty_text">Für diesen Zeitraum und diese Tageszeit gibt es keine Messwerte.</string>
+    <string name="statistics_max">Max</string>
+    <string name="statistics_mean">Mittel</string>
+    <string name="statistics_min">Min</string>
+    <string name="statistics_total">Gesamt</string>
+    <string name="statistics_by_weekday">Nach Wochentag</string>
+    <string name="statistics_chart_explanation">Balken reichen von Min bis Max, Punkte zeigen den Mittelwert.</string>
 </resources>

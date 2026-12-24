@@ -135,4 +135,16 @@
     <string name="error_diastolic_below_systolic">Enter a value below systolic</string>
     <string name="action_use_guideline_default">Guideline default (%1$d/%2$d)</string>
     <string name="readings_above_target">Above target</string>
+    <string name="analysis_selection" translatable="false">%1$s · %2$s</string>
+    <string name="action_full_screen">Full screen</string>
+    <string name="action_close">Close</string>
+    <string name="statistics_empty_title">No readings</string>
+    <string name="statistics_empty_text">There are no readings for this period and time of day.</string>
+    <string name="statistics_table_title" translatable="false">%1$s (%2$s)</string>
+    <string name="statistics_max">Max</string>
+    <string name="statistics_mean">Mean</string>
+    <string name="statistics_min">Min</string>
+    <string name="statistics_total">Total</string>
+    <string name="statistics_by_weekday">By weekday</string>
+    <string name="statistics_chart_explanation">Bars span min to max, dots mark the mean.</string>
 </resources>
