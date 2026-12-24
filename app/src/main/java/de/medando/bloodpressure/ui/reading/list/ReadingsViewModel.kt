@@ -7,6 +7,8 @@ import de.medando.bloodpressure.di.DefaultDispatcher
 import de.medando.bloodpressure.domain.model.Category
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.category
+import de.medando.bloodpressure.domain.model.effectiveTargetRange
+import de.medando.bloodpressure.domain.model.isAboveTarget
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.CoroutineDispatcher
@@ -23,7 +25,12 @@ import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Provider
 
-data class ReadingItem(val reading: Reading, val measuredAt: LocalDateTime, val category: Category)
+data class ReadingItem(
+    val reading: Reading,
+    val measuredAt: LocalDateTime,
+    val category: Category,
+    val isAboveTarget: Boolean = false,
+)
 
 data class MonthGroup(val month: YearMonth, val readings: List<ReadingItem>)
 
@@ -42,13 +49,15 @@ class ReadingsViewModel @Inject constructor(
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    /** Months and times are local to the device time zone current when the readings or guideline change. */
+    /** Months and times are local to the device time zone current when the readings, guideline or target change. */
     val uiState: StateFlow<ReadingsUiState> = combine(
         readings.observeAll(),
-        settings.settings.map { it.guideline }.distinctUntilChanged(),
-    ) { list, guideline ->
+        settings.settings.map { it.guideline to it.effectiveTargetRange }.distinctUntilChanged(),
+    ) { list, (guideline, target) ->
         val zone = zone.get()
-        val items = list.map { ReadingItem(it, LocalDateTime.ofInstant(it.measuredAt, zone), it.category(guideline)) }
+        val items = list.map {
+            ReadingItem(it, LocalDateTime.ofInstant(it.measuredAt, zone), it.category(guideline), it.isAboveTarget(target))
+        }
         ReadingsUiState(
             months = items.groupBy { YearMonth.from(it.measuredAt) }.map { (month, items) -> MonthGroup(month, items) },
             isLoaded = true,

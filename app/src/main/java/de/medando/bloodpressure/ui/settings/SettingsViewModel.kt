@@ -3,7 +3,9 @@ package de.medando.bloodpressure.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.repository.SettingsRepository
@@ -44,5 +46,16 @@ class SettingsViewModel @Inject constructor(
                 if (timesOfDay.isValid) settings.copy(timesOfDay = timesOfDay) else settings
             }
         }
+    }
+
+    /** A range the user set is kept; one never set follows the new guideline's default. */
+    fun onGuidelineChange(guideline: Guideline) {
+        viewModelScope.launch { repository.update { it.copy(guideline = guideline) } }
+    }
+
+    /** `null` follows the guideline's default. An invalid range (see [TargetRange.isValid]) is ignored. */
+    fun onTargetRangeChange(range: TargetRange?) {
+        if (range?.isValid == false) return
+        viewModelScope.launch { repository.update { it.copy(targetRange = range) } }
     }
 }

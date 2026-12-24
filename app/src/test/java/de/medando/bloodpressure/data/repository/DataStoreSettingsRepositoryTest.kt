@@ -157,6 +157,25 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `invalid stored target range falls back to the guideline's`() = scope.runTest {
+        listOf(89 to 60, 120 to 59, 301 to 80, 120 to 120).forEach { (sys, dia) ->
+            dataStore.edit {
+                it[intPreferencesKey("target_systolic")] = sys
+                it[intPreferencesKey("target_diastolic")] = dia
+            }
+
+            assertNull("$sys/$dia", repository.settings.first().targetRange)
+        }
+    }
+
+    @Test
+    fun `target range with only one stored limit falls back to the guideline's`() = scope.runTest {
+        dataStore.edit { it[intPreferencesKey("target_systolic")] = 130 }
+
+        assertNull(repository.settings.first().targetRange)
+    }
+
+    @Test
     fun `analysis selection is stored by name`() = scope.runTest {
         repository.update { custom }
 

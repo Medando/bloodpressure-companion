@@ -10,7 +10,7 @@ data class Settings(
     val firstDayOfWeek: DayOfWeek? = null,
     val timesOfDay: TimesOfDay = TimesOfDay(),
     val guideline: Guideline = Guideline.ESC_2024,
-    /** `null` uses the guideline's default target. */
+    /** `null` follows the guideline's default, see [effectiveTargetRange]. */
     val targetRange: TargetRange? = null,
     val name: String? = null,
     val dateOfBirth: LocalDate? = null,
@@ -28,7 +28,5 @@ fun systemFirstDayOfWeek(locale: Locale): DayOfWeek =
 /** The day for a `fw` extension value (`mon` … `sun`), or `null` for anything else. */
 internal fun dayOfFw(fw: String): DayOfWeek? =
     DayOfWeek.entries.firstOrNull { it.name.take(3).equals(fw, ignoreCase = true) }
-
-data class TargetRange(val maxSystolic: Int, val maxDiastolic: Int)
 
 enum class Guideline { ESC_2024, ESH_2023, ACC_AHA_2017 }

@@ -119,4 +119,13 @@
         <item quantity="one">%1$d Messwert</item>
         <item quantity="other">%1$d Messwerte</item>
     </plurals>
+    <string name="settings_classification">Einstufung</string>
+    <string name="settings_guideline">Leitlinie</string>
+    <string name="settings_target_range">Zielbereich</string>
+    <string name="settings_target_range_value">Bis %1$d/%2$d mmHg</string>
+    <string name="settings_target_range_value_default">Bis %1$d/%2$d mmHg (Standard der Leitlinie)</string>
+    <string name="settings_target_range_text">Messwerte mit höherem systolischem oder diastolischem Wert werden hervorgehoben.</string>
+    <string name="error_diastolic_below_systolic">Wert unter dem systolischen eingeben</string>
+    <string name="action_use_guideline_default">Standard der Leitlinie (%1$d/%2$d)</string>
+    <string name="readings_above_target">Über Zielbereich</string>
 </resources>

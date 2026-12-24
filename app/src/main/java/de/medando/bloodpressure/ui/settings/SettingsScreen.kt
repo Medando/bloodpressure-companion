@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -44,12 +47,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
+import de.medando.bloodpressure.domain.model.defaultTargetRange
+import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.TimePickerModeToggle
@@ -63,6 +73,8 @@ import java.util.Locale
 /** `null` is "System default". Locales start their week on one of these days (except the Maldives' Friday). */
 private val FIRST_DAY_OPTIONS = listOf(null, DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
+private const val MAX_LIMIT_DIGITS = 3
+
 /** Stateful entry point: wires the ViewModel to [SettingsContent]. */
 @Composable
 fun SettingsScreen(onManageDevices: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
@@ -71,6 +83,8 @@ fun SettingsScreen(onManageDevices: () -> Unit, viewModel: SettingsViewModel = h
         uiState = uiState,
         onFirstDayOfWeekChange = viewModel::onFirstDayOfWeekChange,
         onTimeOfDayStartChange = viewModel::onTimeOfDayStartChange,
+        onGuidelineChange = viewModel::onGuidelineChange,
+        onTargetRangeChange = viewModel::onTargetRangeChange,
         onManageDevices = onManageDevices,
     )
 }
@@ -82,6 +96,8 @@ fun SettingsContent(
     uiState: SettingsUiState,
     onFirstDayOfWeekChange: (DayOfWeek?) -> Unit,
     onTimeOfDayStartChange: (TimeOfDay, LocalTime) -> Unit,
+    onGuidelineChange: (Guideline) -> Unit,
+    onTargetRangeChange: (TargetRange?) -> Unit,
     onManageDevices: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -104,6 +120,9 @@ fun SettingsContent(
             PreferenceRow(title = stringResource(R.string.devices_title), onClick = onManageDevices)
             FirstDayOfWeekPreference(uiState.settings.firstDayOfWeek, onFirstDayOfWeekChange)
             TimesOfDayPreferences(uiState.settings.timesOfDay, onTimeOfDayStartChange)
+            SectionHeader(stringResource(R.string.settings_classification))
+            GuidelinePreference(uiState.settings.guideline, onGuidelineChange)
+            TargetRangePreference(uiState.settings, onTargetRangeChange)
         }
     }
 }
@@ -144,6 +163,163 @@ private fun FirstDayOfWeekPreference(day: DayOfWeek?, onChange: (DayOfWeek?) -> 
         )
     }
 }
+
+@Composable
+private fun GuidelinePreference(guideline: Guideline, onChange: (Guideline) -> Unit) {
+    val title = stringResource(R.string.settings_guideline)
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    PreferenceRow(title = title, value = stringResource(guideline.label), onClick = { showDialog = true })
+
+    if (showDialog) {
+        AlertDialog(
+            onDismissRequest = { showDialog = false },
+            title = { Text(title) },
+            text = {
+                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
+                    Guideline.entries.forEach { option ->
+                        RadioOption(
+                            label = stringResource(option.label),
+                            selected = option == guideline,
+                            onClick = {
+                                showDialog = false
+                                onChange(option)
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun TargetRangePreference(settings: Settings, onChange: (TargetRange?) -> Unit) {
+    val range = settings.effectiveTargetRange
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    PreferenceRow(
+        title = stringResource(R.string.settings_target_range),
+        value = stringResource(
+            if (settings.targetRange == null) R.string.settings_target_range_value_default else R.string.settings_target_range_value,
+            range.maxSystolic,
+            range.maxDiastolic,
+        ),
+        onClick = { showDialog = true },
+    )
+
+    if (showDialog) {
+        TargetRangeDialog(
+            range = range,
+            // Offered only for a range the user set, as one never set already follows the guideline.
+            guidelineDefault = settings.guideline.defaultTargetRange.takeIf { settings.targetRange != null },
+            onConfirm = {
+                showDialog = false
+                // Unchanged, so a range never set keeps following the guideline.
+                if (it != range) onChange(it)
+            },
+            onReset = {
+                showDialog = false
+                onChange(null)
+            },
+            onDismiss = { showDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun TargetRangeDialog(
+    range: TargetRange,
+    guidelineDefault: TargetRange?,
+    onConfirm: (TargetRange) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var systolic by rememberSaveable { mutableStateOf(range.maxSystolic.toString()) }
+    var diastolic by rememberSaveable { mutableStateOf(range.maxDiastolic.toString()) }
+    val sys = systolic.toIntOrNull()?.takeIf { it in TargetRange.SYSTOLIC_LIMITS }
+    val dia = diastolic.toIntOrNull()?.takeIf { it in TargetRange.DIASTOLIC_LIMITS }
+    val entered = if (sys != null && dia != null) TargetRange(sys, dia).takeIf { it.isValid } else null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_target_range)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(stringResource(R.string.settings_target_range_text), Modifier.padding(bottom = 16.dp))
+                LimitInput(
+                    label = stringResource(R.string.field_systolic),
+                    text = systolic,
+                    error = if (sys == null) TargetRange.SYSTOLIC_LIMITS.rangeError() else null,
+                    imeAction = ImeAction.Next,
+                    onValueChange = { systolic = it },
+                )
+                LimitInput(
+                    label = stringResource(R.string.field_diastolic),
+                    text = diastolic,
+                    error = when {
+                        dia == null -> TargetRange.DIASTOLIC_LIMITS.rangeError()
+                        // Only once both values are valid on their own.
+                        sys != null && entered == null -> stringResource(R.string.error_diastolic_below_systolic)
+                        else -> null
+                    },
+                    imeAction = ImeAction.Done,
+                    onValueChange = { diastolic = it },
+                    onDone = { entered?.let(onConfirm) },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { entered?.let(onConfirm) }, enabled = entered != null) {
+                Text(stringResource(R.string.action_ok))
+            }
+        },
+        dismissButton = {
+            if (guidelineDefault != null) {
+                TextButton(onClick = onReset) {
+                    Text(
+                        stringResource(
+                            R.string.action_use_guideline_default,
+                            guidelineDefault.maxSystolic,
+                            guidelineDefault.maxDiastolic,
+                        ),
+                    )
+                }
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun LimitInput(
+    label: String,
+    text: String,
+    error: String?,
+    imeAction: ImeAction,
+    onValueChange: (String) -> Unit,
+    onDone: () -> Unit = {},
+) {
+    OutlinedTextField(
+        value = text,
+        onValueChange = { onValueChange(it.filter(Char::isDigit).take(MAX_LIMIT_DIGITS)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text(label) },
+        suffix = { Text(stringResource(R.string.unit_mmhg)) },
+        isError = error != null,
+        // Always present, so the dialog doesn't jump when an error appears.
+        supportingText = { Text(error.orEmpty()) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+    )
+}
+
+@Composable
+private fun IntRange.rangeError(): String = stringResource(R.string.error_value_range, first, last)
 
 @Composable
 private fun TimesOfDayPreferences(timesOfDay: TimesOfDay, onChange: (TimeOfDay, LocalTime) -> Unit) {
@@ -264,6 +440,14 @@ private fun firstDayLabel(day: DayOfWeek?, systemFirstDay: DayOfWeek, locale: Lo
         stringResource(R.string.settings_first_day_of_week_system, systemFirstDay.displayName(locale))
     } else {
         day.displayName(locale)
+    }
+
+@get:StringRes
+private val Guideline.label: Int
+    get() = when (this) {
+        Guideline.ESC_2024 -> R.string.guideline_esc_2024
+        Guideline.ESH_2023 -> R.string.guideline_esh_2023
+        Guideline.ACC_AHA_2017 -> R.string.guideline_acc_aha_2017
     }
 
 @get:StringRes

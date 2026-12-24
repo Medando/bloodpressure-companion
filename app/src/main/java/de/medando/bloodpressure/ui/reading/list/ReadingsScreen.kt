@@ -35,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
@@ -188,12 +189,28 @@ private fun ReadingRow(item: ReadingItem, dateTime: String, onClick: () -> Unit)
                 .background(colorResource(item.category.band), RoundedCornerShape(3.dp)),
         )
         Column(modifier = Modifier.weight(1f).padding(start = 16.dp)) {
-            Text(dateTime, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row {
+                Text(
+                    dateTime,
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (item.isAboveTarget) {
+                    Text(
+                        stringResource(R.string.readings_above_target),
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     stringResource(R.string.readings_pressure, reading.systolic, reading.diastolic),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
+                    color = if (item.isAboveTarget) MaterialTheme.colorScheme.error else Color.Unspecified,
                 )
                 Text(stringResource(R.string.readings_pulse, reading.pulse), style = MaterialTheme.typography.bodyLarge)
             }

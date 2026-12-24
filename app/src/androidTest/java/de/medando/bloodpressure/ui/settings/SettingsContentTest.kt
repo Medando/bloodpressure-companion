@@ -18,10 +18,13 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
@@ -45,6 +48,8 @@ class SettingsContentTest {
 
     private val events = mutableListOf<DayOfWeek?>()
     private val timeEvents = mutableListOf<Pair<TimeOfDay, LocalTime>>()
+    private val guidelineEvents = mutableListOf<Guideline>()
+    private val targetEvents = mutableListOf<TargetRange?>()
     private var manageDevicesClicks = 0
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
@@ -74,6 +79,8 @@ class SettingsContentTest {
                     uiState = uiState,
                     onFirstDayOfWeekChange = { events += it },
                     onTimeOfDayStartChange = { timeOfDay, start -> timeEvents += timeOfDay to start },
+                    onGuidelineChange = { guidelineEvents += it },
+                    onTargetRangeChange = { targetEvents += it },
                     onManageDevices = { manageDevicesClicks++ },
                 )
             }
@@ -207,6 +214,127 @@ class SettingsContentTest {
         val myanmar = timeFormatter(Locale.forLanguageTag("my"), is24Hour = false)(evening)
         assertEquals("ညနေ၅:၀၅", myanmar.filterNot { it.isWhitespace() })
     }
+
+    @Test
+    fun showsGuidelineAndItsDefaultTargetRange() {
+        setContent(SettingsUiState(Settings(guideline = Guideline.ESH_2023), isLoaded = true))
+
+        compose.onNodeWithText(string(R.string.settings_classification)).performScrollTo()
+        compose.onNodeWithText(string(R.string.settings_guideline)).assertExists()
+        compose.onNodeWithText(string(R.string.guideline_esh_2023)).assertExists()
+        compose.onNodeWithText(string(R.string.settings_target_range_value_default, 129, 84)).assertExists()
+    }
+
+    @Test
+    fun showsTargetRangeTheUserSet() {
+        setContent(SettingsUiState(Settings(targetRange = TargetRange(135, 85)), isLoaded = true))
+
+        compose.onNodeWithText(string(R.string.settings_target_range_value, 135, 85)).performScrollTo().assertExists()
+    }
+
+    @Test
+    fun guidelineDialogMarksCurrentChoiceAndForwardsSelection() {
+        setContent(firstDayOfWeek = null)
+
+        compose.onNodeWithText(string(R.string.settings_guideline)).performScrollTo().performClick()
+        option(string(R.string.guideline_esc_2024)).assertIsSelected()
+        option(string(R.string.guideline_esh_2023)).assertIsNotSelected()
+        option(string(R.string.guideline_acc_aha_2017)).performClick()
+
+        assertEquals(listOf(Guideline.ACC_AHA_2017), guidelineEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun targetDialogForwardsEnteredRange() {
+        setContent(firstDayOfWeek = null)
+
+        openTargetRange()
+        textFields()[0].performTextReplacement("135")
+        textFields()[1].performTextReplacement("85")
+        inDialog(string(R.string.action_ok)).assertIsEnabled().performClick()
+
+        assertEquals(listOf<TargetRange?>(TargetRange(135, 85)), targetEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun targetDialogAcceptsLimitsAtTheLowThresholds() {
+        setContent(firstDayOfWeek = null)
+
+        openTargetRange()
+        textFields()[0].performTextReplacement("90")
+        textFields()[1].performTextReplacement("60")
+        inDialog(string(R.string.action_ok)).assertIsEnabled().performClick()
+
+        assertEquals(listOf<TargetRange?>(TargetRange(90, 60)), targetEvents)
+    }
+
+    @Test
+    fun targetDialogRejectsLimitsOutOfRange() {
+        setContent(firstDayOfWeek = null)
+
+        openTargetRange()
+        textFields()[0].performTextReplacement("89")
+        inDialog(string(R.string.error_value_range, 90, 300)).assertExists()
+        inDialog(string(R.string.action_ok)).assertIsNotEnabled()
+
+        textFields()[0].performTextReplacement("120")
+        textFields()[1].performTextReplacement("59")
+        inDialog(string(R.string.error_value_range, 60, 300)).assertExists()
+        inDialog(string(R.string.action_ok)).assertIsNotEnabled()
+
+        textFields()[1].performTextReplacement("")
+        inDialog(string(R.string.action_ok)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun targetDialogRejectsDiastolicNotBelowSystolic() {
+        setContent(firstDayOfWeek = null)
+
+        openTargetRange()
+        textFields()[0].performTextReplacement("100")
+        textFields()[1].performTextReplacement("100")
+        inDialog(string(R.string.error_diastolic_below_systolic)).assertExists()
+        inDialog(string(R.string.action_ok)).assertIsNotEnabled()
+
+        textFields()[1].performTextReplacement("99")
+        inDialog(string(R.string.error_diastolic_below_systolic)).assertDoesNotExist()
+        inDialog(string(R.string.action_ok)).assertIsEnabled()
+    }
+
+    @Test
+    fun unchangedTargetRangeForwardsNothing() {
+        setContent(firstDayOfWeek = null)
+
+        openTargetRange()
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(emptyList<TargetRange?>(), targetEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun guidelineDefaultIsNotOfferedWhileFollowingIt() {
+        setContent(firstDayOfWeek = null)
+
+        openTargetRange()
+
+        inDialog(string(R.string.action_use_guideline_default, 119, 69)).assertDoesNotExist()
+    }
+
+    @Test
+    fun guidelineDefaultReplacesTargetRangeTheUserSet() {
+        setContent(SettingsUiState(Settings(targetRange = TargetRange(135, 85)), isLoaded = true))
+        openTargetRange()
+        inDialog(string(R.string.action_use_guideline_default, 119, 69)).performClick()
+
+        assertEquals(listOf<TargetRange?>(null), targetEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    private fun openTargetRange() =
+        compose.onNodeWithText(string(R.string.settings_target_range)).performScrollTo().performClick()
 
     private fun switchToTextInput() = compose.onNode(
         hasContentDescription(string(R.string.action_time_picker_text_input)),

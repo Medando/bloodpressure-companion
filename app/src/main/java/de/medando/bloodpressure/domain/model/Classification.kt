@@ -49,11 +49,30 @@ fun Guideline.categorize(
 fun Reading.category(guideline: Guideline, basis: ClassificationBasis = ClassificationBasis.BOTH): Category =
     guideline.categorize(systolic, diastolic, basis)
 
+/**
+ * The highest values still in this guideline's "normal" category, each axis on its own,
+ * e.g. 119/69 for ESC 2024 (non-elevated <120/<70).
+ */
+val Guideline.defaultTargetRange: TargetRange
+    get() {
+        val above = scale.drop(scale.indexOfFirst { it.category == normalCategory } + 1)
+        return TargetRange(
+            maxSystolic = above.firstNotNullOf(Band::systolicFrom) - 1,
+            maxDiastolic = above.firstNotNullOf(Band::diastolicFrom) - 1,
+        )
+    }
+
+private val Guideline.normalCategory: Category
+    get() = when (this) {
+        Guideline.ESC_2024 -> NON_ELEVATED
+        Guideline.ESH_2023, Guideline.ACC_AHA_2017 -> NORMAL
+    }
+
 /** Inclusive lower bounds; `null` if the category isn't reached on that axis alone. */
 private class Band(val category: Category, val systolicFrom: Int?, val diastolicFrom: Int?)
 
-private const val LOW_SYSTOLIC = 90
-private const val LOW_DIASTOLIC = 60
+internal const val LOW_SYSTOLIC = 90
+internal const val LOW_DIASTOLIC = 60
 private val LOW_BAND = Band(LOW, null, null)
 
 private fun List<Band>.severityOf(value: Int, lowBelow: Int, from: (Band) -> Int?): Int =

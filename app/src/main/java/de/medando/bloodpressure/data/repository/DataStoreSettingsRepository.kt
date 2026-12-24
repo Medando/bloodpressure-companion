@@ -60,7 +60,7 @@ class DataStoreSettingsRepository @Inject constructor(
     private fun Preferences.toSettings(): Settings {
         val defaults = DEFAULTS.timesOfDay
         // Out-of-range values (e.g. from a foreign backup) fall back to the default,
-        // out-of-order times of day to all defaults.
+        // out-of-order times of day to all defaults, an invalid target range to the guideline's.
         fun time(key: Preferences.Key<Int>, fallback: LocalTime) =
             this[key]?.takeIf { it in 0 until MINUTES_PER_DAY }?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: fallback
         val sys = this[Keys.targetSystolic]
@@ -74,7 +74,7 @@ class DataStoreSettingsRepository @Inject constructor(
                 night = time(Keys.night, defaults.night),
             ).takeIf { it.isValid } ?: defaults,
             guideline = enum<Guideline>(Keys.guideline) ?: DEFAULTS.guideline,
-            targetRange = if (sys != null && dia != null) TargetRange(sys, dia) else null,
+            targetRange = if (sys != null && dia != null) TargetRange(sys, dia).takeIf { it.isValid } else null,
             name = this[Keys.name],
             dateOfBirth = this[Keys.dateOfBirth]?.let(LocalDate::ofEpochDay),
             disclaimerAccepted = this[Keys.disclaimerAccepted] ?: DEFAULTS.disclaimerAccepted,

@@ -123,4 +123,16 @@
         <item quantity="one">%1$d reading</item>
         <item quantity="other">%1$d readings</item>
     </plurals>
+    <string name="settings_classification">Classification</string>
+    <string name="settings_guideline">Guideline</string>
+    <string name="guideline_esc_2024" translatable="false">ESC 2024</string>
+    <string name="guideline_esh_2023" translatable="false">ESH 2023</string>
+    <string name="guideline_acc_aha_2017" translatable="false">ACC/AHA 2017</string>
+    <string name="settings_target_range">Target range</string>
+    <string name="settings_target_range_value">Up to %1$d/%2$d mmHg</string>
+    <string name="settings_target_range_value_default">Up to %1$d/%2$d mmHg (guideline default)</string>
+    <string name="settings_target_range_text">Readings with a higher systolic or diastolic value are highlighted.</string>
+    <string name="error_diastolic_below_systolic">Enter a value below systolic</string>
+    <string name="action_use_guideline_default">Guideline default (%1$d/%2$d)</string>
+    <string name="readings_above_target">Above target</string>
 </resources>

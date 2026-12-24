@@ -1,6 +1,8 @@
 package de.medando.bloodpressure.ui.settings
 
+import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.repository.SettingsRepository
@@ -81,5 +83,37 @@ class SettingsViewModelTest {
         viewModel.onTimeOfDayStartChange(TimeOfDay.EVENING, LocalTime.of(11, 0))
 
         assertEquals(TimesOfDay(), repository.settings.value.timesOfDay)
+    }
+
+    @Test
+    fun `changing the guideline stores it and keeps a range the user set`() = runTest {
+        viewModel.onGuidelineChange(Guideline.ESH_2023)
+        assertEquals(Guideline.ESH_2023, repository.settings.value.guideline)
+        assertNull(repository.settings.value.targetRange)
+
+        viewModel.onTargetRangeChange(TargetRange(135, 85))
+        viewModel.onGuidelineChange(Guideline.ACC_AHA_2017)
+
+        assertEquals(Guideline.ACC_AHA_2017, repository.settings.value.guideline)
+        assertEquals(TargetRange(135, 85), repository.settings.value.targetRange)
+    }
+
+    @Test
+    fun `changing the target range stores it, none follows the guideline`() = runTest {
+        viewModel.onTargetRangeChange(TargetRange(90, 60))
+        assertEquals(TargetRange(90, 60), repository.settings.value.targetRange)
+
+        viewModel.onTargetRangeChange(null)
+        assertNull(repository.settings.value.targetRange)
+    }
+
+    @Test
+    fun `an invalid target range is ignored`() = runTest {
+        viewModel.onTargetRangeChange(TargetRange(135, 85))
+
+        viewModel.onTargetRangeChange(TargetRange(89, 60))
+        viewModel.onTargetRangeChange(TargetRange(120, 120))
+
+        assertEquals(TargetRange(135, 85), repository.settings.value.targetRange)
     }
 }

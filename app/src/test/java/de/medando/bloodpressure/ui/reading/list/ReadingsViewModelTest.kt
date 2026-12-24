@@ -4,6 +4,7 @@ import de.medando.bloodpressure.domain.model.Category
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -119,4 +120,35 @@ class ReadingsViewModelTest {
 
         assertEquals(listOf(YearMonth.of(2026, 12), YearMonth.of(2026, 11)), state.months.map { it.month })
     }
+
+    @Test
+    fun `flags readings above the guideline's default target`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = listOf(
+            reading(3, "2026-11-14T09:00:00Z", systolic = 119, diastolic = 70),
+            reading(2, "2026-11-14T08:00:00Z", systolic = 120, diastolic = 69),
+            reading(1, "2026-11-14T07:00:00Z", systolic = 119, diastolic = 69),
+        )
+
+        assertEquals(listOf(true, true, false), aboveTarget())
+
+        settings.update { it.copy(guideline = Guideline.ESH_2023) }
+
+        assertEquals(listOf(false, false, false), aboveTarget())
+    }
+
+    @Test
+    fun `flags readings above the user's target`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = listOf(
+            reading(2, "2026-11-14T08:00:00Z", systolic = 136, diastolic = 80),
+            reading(1, "2026-11-14T07:00:00Z", systolic = 135, diastolic = 85),
+        )
+
+        settings.update { it.copy(targetRange = TargetRange(135, 85)) }
+
+        assertEquals(listOf(true, false), aboveTarget())
+    }
+
+    private fun aboveTarget() = state.months.flatMap { it.readings }.map { it.isAboveTarget }
 }

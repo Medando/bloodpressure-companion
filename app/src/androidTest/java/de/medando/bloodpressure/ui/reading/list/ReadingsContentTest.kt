@@ -51,18 +51,29 @@ class ReadingsContentTest {
         timeFormatter(locale, is24HourFormat(compose.activity))(at.toLocalTime()),
     )
 
-    private fun item(id: Long, at: LocalDateTime, systolic: Int, diastolic: Int, category: Category, comment: String? = null) =
-        ReadingItem(
-            Reading(id = id, measuredAt = Instant.EPOCH, systolic = systolic, diastolic = diastolic, pulse = 60 + id.toInt(), comment = comment),
-            at,
-            category,
-        )
+    private fun item(
+        id: Long,
+        at: LocalDateTime,
+        systolic: Int,
+        diastolic: Int,
+        category: Category,
+        comment: String? = null,
+        isAboveTarget: Boolean = false,
+    ) = ReadingItem(
+        Reading(id = id, measuredAt = Instant.EPOCH, systolic = systolic, diastolic = diastolic, pulse = 60 + id.toInt(), comment = comment),
+        at,
+        category,
+        isAboveTarget,
+    )
 
     private val november = LocalDateTime.of(2026, 11, 14, 8, 30)
     private val october = LocalDateTime.of(2026, 10, 3, 21, 5)
     private val loaded = ReadingsUiState(
         months = listOf(
-            MonthGroup(YearMonth.of(2026, 11), listOf(item(2, november, 182, 95, Category.CRISIS, comment = "after coffee"))),
+            MonthGroup(
+                YearMonth.of(2026, 11),
+                listOf(item(2, november, 182, 95, Category.CRISIS, comment = "after coffee", isAboveTarget = true)),
+            ),
             MonthGroup(YearMonth.of(2026, 10), listOf(item(1, october, 85, 55, Category.LOW))),
         ),
         isLoaded = true,
@@ -139,6 +150,16 @@ class ReadingsContentTest {
         assertTrue(root.hasPixel(color(R.color.category_severe)))
         assertTrue(root.hasPixel(color(R.color.category_low)))
         assertFalse(root.hasPixel(color(R.color.category_normal)))
+    }
+
+    @Test
+    fun onlyRowsAboveTargetAreMarked() {
+        setContent(loaded)
+
+        val label = compose.onNodeWithText(string(R.string.readings_above_target))
+        val novemberRow = compose.onNodeWithText(dateTime(november)).top
+        val octoberRow = compose.onNodeWithText(dateTime(october)).top
+        assertTrue(label.top >= novemberRow && label.top < octoberRow)
     }
 
     private val SemanticsNodeInteraction.top get() = getBoundsInRoot().top
