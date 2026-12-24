@@ -2,13 +2,16 @@ package de.medando.bloodpressure.ui.analysis
 
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.Statistics
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
+import de.medando.bloodpressure.domain.model.defaultTargetRange
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -243,5 +246,24 @@ class AnalysisViewModelTest {
 
         settings.update { it.copy(firstDayOfWeek = DayOfWeek.SATURDAY) }
         assertEquals(DayOfWeek.SATURDAY, state.firstDayOfWeek)
+    }
+
+    @Test
+    fun `target range follows the guideline default until the user sets one`() = test {
+        assertEquals(Guideline.ESC_2024.defaultTargetRange, state.targetRange)
+
+        settings.update { it.copy(guideline = Guideline.ESH_2023) }
+        assertEquals(Guideline.ESH_2023.defaultTargetRange, state.targetRange)
+
+        settings.update { it.copy(targetRange = TargetRange(135, 85)) }
+        assertEquals(TargetRange(135, 85), state.targetRange)
+
+        settings.update { it.copy(guideline = Guideline.ACC_AHA_2017) }
+        assertEquals(TargetRange(135, 85), state.targetRange)
+    }
+
+    @Test
+    fun `exposes the zone the readings were filtered in`() = test {
+        assertEquals(zone, state.zone)
     }
 }

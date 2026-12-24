@@ -82,13 +82,19 @@ fun RangeChart(categories: List<String>, series: List<RangeSeries>, modifier: Mo
     }
 }
 
+/** How a legend shows a series' color, mirroring its mark. */
+enum class LegendKey { DOT, LINE }
+
 /** Names each series by its color. */
 @Composable
-fun ChartLegend(items: List<Pair<String, Color>>, modifier: Modifier = Modifier) {
+fun ChartLegend(items: List<Pair<String, Color>>, modifier: Modifier = Modifier, key: LegendKey = LegendKey.DOT) {
     FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         items.forEach { (label, color) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(12.dp).background(color, CircleShape))
+                when (key) {
+                    LegendKey.DOT -> Box(Modifier.size(12.dp).background(color, CircleShape))
+                    LegendKey.LINE -> Box(Modifier.size(16.dp, 2.dp).background(color, CircleShape))
+                }
                 Text(
                     label,
                     modifier = Modifier.padding(start = 8.dp),

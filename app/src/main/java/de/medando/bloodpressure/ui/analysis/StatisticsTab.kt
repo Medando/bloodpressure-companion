@@ -1,37 +1,24 @@
 package de.medando.bloodpressure.ui.analysis
 
-import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -39,9 +26,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.GroupStatistics
 import de.medando.bloodpressure.domain.model.Statistics
@@ -78,7 +62,6 @@ internal fun StatisticsTab(statistics: Statistics, firstDayOfWeek: DayOfWeek, mo
 }
 
 /** The weekday chart filling the screen, then the tables. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun StatisticsFullScreen(
     statistics: Statistics,
@@ -86,94 +69,37 @@ internal fun StatisticsFullScreen(
     selection: String,
     onClose: () -> Unit,
 ) {
-    // Edge to edge like the screens; the scaffold keeps content clear of the system bars.
-    Dialog(
-        onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-    ) {
-        LightSystemBarsOnLightSurface()
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(stringResource(R.string.analysis_tab_statistics))
-                            Text(
-                                selection,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onClose) {
-                            Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_close))
-                        }
-                    },
+    AnalysisFullScreen(stringResource(R.string.analysis_tab_statistics), selection, onClose) { contentModifier ->
+        val total = statistics.total
+        if (total == null) {
+            StatisticsEmptyState(contentModifier)
+            return@AnalysisFullScreen
+        }
+        BoxWithConstraints(contentModifier) {
+            val padding = 16.dp
+            val chartSectionHeight = max(maxHeight - padding * 2, FULL_SCREEN_CHART_MIN_HEIGHT)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()).padding(padding),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                WeekdayChart(
+                    statistics,
+                    firstDayOfWeek,
+                    Modifier.height(chartSectionHeight),
+                    fillHeight = true,
                 )
-            },
-        ) { innerPadding ->
-            val contentModifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-            val total = statistics.total
-            if (total == null) {
-                StatisticsEmptyState(contentModifier)
-                return@Scaffold
-            }
-            BoxWithConstraints(contentModifier) {
-                val padding = 16.dp
-                val chartSectionHeight = max(maxHeight - padding * 2, FULL_SCREEN_CHART_MIN_HEIGHT)
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(padding),
-                    verticalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    WeekdayChart(
-                        statistics,
-                        firstDayOfWeek,
-                        Modifier.height(chartSectionHeight),
-                        fillHeight = true,
-                    )
-                    StatisticsTables(statistics, total)
-                }
+                StatisticsTables(statistics, total)
             }
         }
     }
 }
 
-/** A dialog window doesn't inherit the activity's bar appearance, so its icons would stay light on a light theme. */
 @Composable
-private fun LightSystemBarsOnLightSurface() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    SideEffect {
-        val mask = APPEARANCE_LIGHT_STATUS_BARS or APPEARANCE_LIGHT_NAVIGATION_BARS
-        window?.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
-    }
-}
-
-@Composable
-private fun StatisticsEmptyState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(R.string.statistics_empty_title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(R.string.statistics_empty_text),
-            modifier = Modifier.padding(top = 8.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
+private fun StatisticsEmptyState(modifier: Modifier = Modifier) = AnalysisEmptyState(
+    stringResource(R.string.statistics_empty_title),
+    stringResource(R.string.statistics_empty_text),
+    modifier,
+)
 
 /** One table per value; a row per time of day with readings, then the total. */
 @Composable
@@ -302,6 +228,3 @@ internal fun DayOfWeek.shortName(locale: Locale): String =
     getDisplayName(TextStyle.SHORT_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
 
 private const val LABEL_WEIGHT = 1.5f
-private val CHART_HEIGHT = 240.dp
-/** Of the whole chart section, so the chart itself keeps about [CHART_HEIGHT] in landscape. */
-private val FULL_SCREEN_CHART_MIN_HEIGHT = 360.dp

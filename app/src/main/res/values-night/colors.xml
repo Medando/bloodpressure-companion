@@ -6,4 +6,7 @@
     <color name="category_raised">#FFB74D</color>
     <color name="category_high">#E57373</color>
     <color name="category_severe">#CE93D8</color>
+    <color name="chart_systolic">#2196F3</color>
+    <color name="chart_diastolic">#F4511E</color>
+    <color name="chart_pulse">#009688</color>
 </resources>

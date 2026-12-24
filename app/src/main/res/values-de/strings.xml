@@ -140,4 +140,8 @@
     <string name="statistics_total">Gesamt</string>
     <string name="statistics_by_weekday">Nach Wochentag</string>
     <string name="statistics_chart_explanation">Balken reichen von Min bis Max, Punkte zeigen den Mittelwert.</string>
+    <string name="chart_too_few_title">Zu wenige Messwerte</string>
+    <string name="chart_too_few_text">Für das Diagramm sind mindestens zwei Messwerte in diesem Zeitraum und dieser Tageszeit nötig.</string>
+    <string name="chart_description">Systolisch, diastolisch und Puls im Zeitverlauf</string>
+    <string name="chart_explanation">Flächen zeigen den Zielbereich, gestrichelte Linien den höchsten Wert im Zeitraum. Tippen Sie auf das Diagramm, um einen Messwert und seinen Kommentar zu sehen.</string>
 </resources>

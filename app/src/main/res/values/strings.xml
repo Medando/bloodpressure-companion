@@ -149,4 +149,8 @@
     <string name="statistics_total">Total</string>
     <string name="statistics_by_weekday">By weekday</string>
     <string name="statistics_chart_explanation">Bars span min to max, dots mark the mean.</string>
+    <string name="chart_too_few_title">Not enough readings</string>
+    <string name="chart_too_few_text">The chart needs at least two readings for this period and time of day.</string>
+    <string name="chart_description">Systolic, diastolic and pulse over time</string>
+    <string name="chart_explanation">Shaded bands show the target range, dashed lines the highest value in the period. Tap the chart to see a reading and its comment.</string>
 </resources>

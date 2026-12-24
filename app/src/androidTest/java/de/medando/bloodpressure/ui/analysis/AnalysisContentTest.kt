@@ -9,12 +9,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasContentDescription
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -41,8 +45,12 @@ import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.Statistics
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
+import de.medando.bloodpressure.ui.chart.TimeLabel
+import de.medando.bloodpressure.ui.chart.timeLabelFormatter
+import de.medando.bloodpressure.ui.is24HourFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,6 +59,7 @@ import org.junit.runner.RunWith
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.Locale
 
 /** Tests the stateless screen. Strings come from resources, so the device language doesn't matter. */
 @RunWith(AndroidJUnit4::class)
@@ -310,15 +319,12 @@ class AnalysisContentTest {
     }
 
     @Test
-    fun otherTabsStayPlaceholders() {
-        setContent(withStatistics.copy(selection = AnalysisSelection(tab = AnalysisTab.CHART)))
+    fun distributionStaysPlaceholder() {
+        setContent(withStatistics.copy(selection = AnalysisSelection(tab = AnalysisTab.DISTRIBUTION)))
 
         compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertExists()
         compose.onNodeWithText(string(R.string.statistics_total)).assertDoesNotExist()
         fullScreenButton().assertDoesNotExist()
-
-        tab(R.string.analysis_tab_distribution).performClick()
-        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertExists()
     }
 
     private fun inDialog(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
@@ -355,5 +361,267 @@ class AnalysisContentTest {
         fullScreenButton().performClick()
         restoration.emulateSavedInstanceStateRestore()
         inDialog(string(R.string.statistics_by_weekday)).assertIsDisplayed()
+    }
+
+    /** Oldest first here; the state holds them newest first, like the repository. */
+    private val chartReadings = listOf(
+        reading("2026-11-20T07:00", 125, 75, 60).copy(id = 1, comment = "After coffee"),
+        reading("2026-11-24T19:00", 151, 91, 71).copy(id = 2),
+        reading("2026-11-28T07:00", 118, 68, 64).copy(id = 3, comment = "Relaxed"),
+    )
+    private val chart = loaded.copy(readings = chartReadings.reversed(), zone = zone)
+    private fun chartNode() = compose.onNodeWithContentDescription(string(R.string.chart_description))
+
+    @Test
+    fun chartWithoutReadingsShowsEmptyStateAndNoFullScreen() {
+        setContent(loaded)
+
+        compose.onNodeWithText(string(R.string.statistics_empty_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.statistics_empty_text)).assertIsDisplayed()
+        chartNode().assertDoesNotExist()
+        fullScreenButton().assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
+    }
+
+    @Test
+    fun chartWithOneReadingAsksForMore() {
+        setContent(chart.copy(readings = chartReadings.take(1)))
+
+        compose.onNodeWithText(string(R.string.chart_too_few_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.chart_too_few_text)).assertIsDisplayed()
+        chartNode().assertDoesNotExist()
+        fullScreenButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun chartWithTwoReadingsShowsLinesLegendAndExplanation() {
+        setContent(chart.copy(readings = chartReadings.take(2).reversed()))
+
+        chartNode().assertIsDisplayed()
+        listOf(R.string.field_systolic, R.string.field_diastolic, R.string.field_pulse)
+            .forEach { compose.onNodeWithText(string(it)).assertIsDisplayed() }
+        compose.onNodeWithText(string(R.string.chart_explanation)).assertIsDisplayed()
+        fullScreenButton().assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.chart_too_few_title)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
+    }
+
+    @Test
+    fun tappingSelectsTheNearestReadingAndShowsItsComment() {
+        setContent(chart)
+        compose.onNodeWithText("After coffee").assertDoesNotExist()
+
+        chartNode().performTouchInput { click(centerLeft) }
+        compose.onNodeWithText("After coffee").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.readings_pressure, 125, 75)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.readings_pulse, 60)).assertIsDisplayed()
+
+        chartNode().performTouchInput { click(centerRight) }
+        compose.onNodeWithText("After coffee").assertDoesNotExist()
+        compose.onNodeWithText("Relaxed").assertIsDisplayed()
+    }
+
+    @Test
+    fun readingWithoutCommentSaysSo() {
+        setContent(chart)
+
+        // Halfway in time between the first and last reading is nearer the second than either.
+        chartNode().performTouchInput { click(Offset(width * 0.55f, centerY)) }
+        compose.onNodeWithText(string(R.string.readings_pressure, 151, 91)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.readings_no_comment)).assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingTheSelectedReadingAgainClearsIt() {
+        setContent(chart)
+
+        chartNode().performTouchInput { click(centerRight) }
+        compose.onNodeWithText("Relaxed").assertIsDisplayed()
+        chartNode().performTouchInput { click(centerRight) }
+        compose.onNodeWithText("Relaxed").assertDoesNotExist()
+    }
+
+    @Test
+    fun selectedReadingIsMarkedAboveTargetByTheEffectiveRange() {
+        setContent(chart)
+
+        // 125/75 is above the ESC 2024 default of 119/69.
+        chartNode().performTouchInput { click(centerLeft) }
+        compose.onNodeWithText(string(R.string.readings_above_target)).assertIsDisplayed()
+    }
+
+    @Test
+    fun selectedReadingWithinAUserTargetIsNotMarked() {
+        setContent(chart.copy(targetRange = TargetRange(135, 85)))
+
+        chartNode().performTouchInput { click(centerLeft) }
+        compose.onNodeWithText("After coffee").assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.readings_above_target)).assertDoesNotExist()
+    }
+
+    @Test
+    fun selectionSurvivesRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            MaterialTheme {
+                AnalysisContent(uiState = chart, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+            }
+        }
+
+        chartNode().performTouchInput { click(centerLeft) }
+        restoration.emulateSavedInstanceStateRestore()
+        compose.onNodeWithText("After coffee").assertIsDisplayed()
+    }
+
+    @Test
+    fun chartFullScreenShowsTheSelectionAndCloses() {
+        setContent(chart.copy(selection = AnalysisSelection(ReadingFilter(Period.CURRENT_MONTH, TimeOfDay.EVENING))))
+
+        fullScreenButton().assertHasClickAction().performClick()
+        inDialog(string(R.string.analysis_tab_chart)).assertIsDisplayed()
+        inDialog(string(R.string.analysis_selection, string(R.string.period_current_month), string(R.string.time_of_day_evening)))
+            .assertIsDisplayed()
+        val fullScreenChart = compose.onNode(
+            hasContentDescription(string(R.string.chart_description)) and hasAnyAncestor(isDialog()),
+        )
+        fullScreenChart.assertIsDisplayed()
+        fullScreenChart.performTouchInput { click(centerRight) }
+        inDialog("Relaxed").assertIsDisplayed()
+
+        compose.onNode(hasContentDescription(string(R.string.action_close)) and hasAnyAncestor(isDialog()))
+            .performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun chartFullScreenSurvivesRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            MaterialTheme {
+                AnalysisContent(uiState = chart, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+            }
+        }
+
+        fullScreenButton().performClick()
+        restoration.emulateSavedInstanceStateRestore()
+        inDialog(string(R.string.analysis_tab_chart)).assertIsDisplayed()
+    }
+
+    private fun fullScreenChart() =
+        compose.onNode(hasContentDescription(string(R.string.chart_description)) and hasAnyAncestor(isDialog()))
+
+    @Test
+    fun fullScreenChartKeepsItsHeightWhenAReadingIsSelected() {
+        setContent(chart)
+        fullScreenButton().performClick()
+        val before = fullScreenChart().fetchSemanticsNode().size.height.toFloat()
+
+        fullScreenChart().performTouchInput { click(centerLeft) }
+        inDialog("After coffee").assertExists()
+        assertEquals(before, fullScreenChart().fetchSemanticsNode().size.height.toFloat(), 1f)
+    }
+
+    @Test
+    fun fullScreenTapScrollsTheCardIntoView() {
+        setContent(chart)
+        fullScreenButton().performClick()
+
+        // The card starts below the screen-filling chart.
+        fullScreenChart().performTouchInput { click(centerLeft) }
+        inDialog("After coffee").assertIsDisplayed()
+        inDialog(string(R.string.readings_pressure, 125, 75)).assertIsDisplayed()
+    }
+
+    @Test
+    fun selectionCarriesOverBetweenTabAndFullScreen() {
+        setContent(chart)
+
+        chartNode().performTouchInput { click(centerLeft) }
+        fullScreenButton().performClick()
+        inDialog("After coffee").assertExists()
+
+        fullScreenChart().performTouchInput { click(centerRight) }
+        compose.onNode(hasContentDescription(string(R.string.action_close)) and hasAnyAncestor(isDialog()))
+            .performClick()
+        compose.onNodeWithText("Relaxed").assertIsDisplayed()
+        compose.onNodeWithText("After coffee").assertDoesNotExist()
+    }
+
+    @Test
+    fun filterChangeThatRemovesTheSelectedReadingClearsTheCard() {
+        var uiState by mutableStateOf(chart)
+        compose.setContent {
+            MaterialTheme {
+                AnalysisContent(uiState = uiState, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+            }
+        }
+        chartNode().performTouchInput { click(centerLeft) }
+        compose.onNodeWithText("After coffee").assertIsDisplayed()
+
+        // Like choosing a shorter period: the oldest reading drops out.
+        uiState = chart.copy(readings = chartReadings.drop(1).reversed())
+        compose.onNodeWithText("After coffee").assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.readings_pressure, 125, 75)).assertDoesNotExist()
+        chartNode().assertIsDisplayed()
+    }
+
+    private fun top(node: SemanticsNodeInteraction) = node.fetchSemanticsNode().positionInRoot.y
+    private fun closeFullScreen() =
+        compose.onNode(hasContentDescription(string(R.string.action_close)) and hasAnyAncestor(isDialog())).performClick()
+
+    @Test
+    fun fullScreenOpensAtTheTopWithAnExistingSelection() {
+        setContent(chart)
+        fullScreenButton().performClick()
+        val unscrolled = top(fullScreenChart())
+        closeFullScreen()
+
+        chartNode().performTouchInput { click(centerLeft) }
+        fullScreenButton().performClick()
+        inDialog("After coffee").assertExists()
+        assertEquals(unscrolled, top(fullScreenChart()), 1f)
+    }
+
+    @Test
+    fun tabKeepsItsScrollWhenASelectionComesBack() {
+        setContent(chart)
+        val unscrolled = top(chartNode())
+
+        // A selection made in full screen.
+        fullScreenButton().performClick()
+        fullScreenChart().performTouchInput { click(centerLeft) }
+        closeFullScreen()
+        compose.onNodeWithText("After coffee").assertExists()
+        assertEquals(unscrolled, top(chartNode()), 1f)
+
+        // Back from another tab.
+        tab(R.string.analysis_tab_statistics).performClick()
+        tab(R.string.analysis_tab_chart).performClick()
+        compose.onNodeWithText("After coffee").assertExists()
+        assertEquals(unscrolled, top(chartNode()), 1f)
+    }
+
+    @Test
+    fun selectedReadingTimeFollowsTheDevicesHourFormat() {
+        setContent(chart)
+
+        chartNode().performTouchInput { click(centerLeft) }
+        val locale = compose.activity.resources.configuration.locales[0]
+        val expected = readingTimeFormatter(locale, zone, is24HourFormat(compose.activity))(chartReadings.first().measuredAt)
+        compose.onNodeWithText(expected).assertIsDisplayed()
+    }
+
+    @Test
+    fun chartTimesUse24Or12Hours() {
+        val evening = LocalDateTime.parse("2026-11-28T17:05").atZone(zone)
+        val tick = TimeLabel.TIME
+        assertEquals("17:05", timeLabelFormatter(Locale.US, zone, is24Hour = true)(evening, tick))
+        assertEquals("5:05PM", timeLabelFormatter(Locale.US, zone, is24Hour = false)(evening, tick).filterNot { it.isWhitespace() })
+        assertEquals("17:05", timeLabelFormatter(Locale.GERMANY, zone, is24Hour = true)(evening, tick))
+
+        val card24 = readingTimeFormatter(Locale.US, zone, is24Hour = true)(evening.toInstant())
+        val card12 = readingTimeFormatter(Locale.US, zone, is24Hour = false)(evening.toInstant())
+        assertTrue(card24, card24.contains("17:05") && card24.contains("2026"))
+        assertTrue(card12, card12.filterNot { it.isWhitespace() }.contains("5:05PM"))
     }
 }

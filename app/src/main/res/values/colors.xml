@@ -8,4 +8,8 @@
     <color name="category_raised">#E65100</color>
     <color name="category_high">#C62828</color>
     <color name="category_severe">#6A1B9A</color>
+    <!-- Readings chart (AN-2) lines; fixed rather than dynamic, so they stay apart under colour blindness. -->
+    <color name="chart_systolic">#1E88E5</color>
+    <color name="chart_diastolic">#F4511E</color>
+    <color name="chart_pulse">#00897B</color>
 </resources>

@@ -76,15 +76,17 @@ fun AnalysisContent(
     onTabChange: (AnalysisTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var statisticsFullScreen by rememberSaveable { mutableStateOf(false) }
+    var fullScreen by rememberSaveable { mutableStateOf<AnalysisTab?>(null) }
+    // Here, so the tab and its full-screen view share the tapped reading; by id, so it follows the reading.
+    var chartSelectedId by rememberSaveable { mutableStateOf<Long?>(null) }
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.nav_analysis)) },
                 actions = {
-                    if (uiState.selection.tab == AnalysisTab.STATISTICS && uiState.statistics.total != null) {
-                        IconButton(onClick = { statisticsFullScreen = true }) {
+                    if (uiState.hasFullScreen) {
+                        IconButton(onClick = { fullScreen = uiState.selection.tab }) {
                             Icon(painterResource(R.drawable.ic_fullscreen), stringResource(R.string.action_full_screen))
                         }
                     }
@@ -110,25 +112,53 @@ fun AnalysisContent(
                 style = MaterialTheme.typography.bodyMedium,
             )
             when (selection.tab) {
+                AnalysisTab.CHART -> ChartTab(
+                    uiState.readings,
+                    uiState.targetRange,
+                    uiState.zone,
+                    uiState.firstDayOfWeek,
+                    chartSelectedId,
+                    { chartSelectedId = it },
+                    Modifier.weight(1f),
+                )
                 AnalysisTab.STATISTICS -> StatisticsTab(uiState.statistics, uiState.firstDayOfWeek, Modifier.weight(1f))
-                // Until AN-2 and AN-4 fill them.
+                // Until AN-4 fills it.
                 else -> PlaceholderScreen(selection.tab.label, Modifier.weight(1f))
             }
         }
-        if (statisticsFullScreen) {
-            StatisticsFullScreen(
+        val selectionLabel = stringResource(
+            R.string.analysis_selection,
+            stringResource(selection.filter.period.label),
+            stringResource(selection.filter.timeOfDay.label),
+        )
+        when (fullScreen) {
+            AnalysisTab.CHART -> ChartFullScreen(
+                readings = uiState.readings,
+                targetRange = uiState.targetRange,
+                zone = uiState.zone,
+                firstDayOfWeek = uiState.firstDayOfWeek,
+                selectedId = chartSelectedId,
+                onSelect = { chartSelectedId = it },
+                selection = selectionLabel,
+                onClose = { fullScreen = null },
+            )
+            AnalysisTab.STATISTICS -> StatisticsFullScreen(
                 statistics = uiState.statistics,
                 firstDayOfWeek = uiState.firstDayOfWeek,
-                selection = stringResource(
-                    R.string.analysis_selection,
-                    stringResource(selection.filter.period.label),
-                    stringResource(selection.filter.timeOfDay.label),
-                ),
-                onClose = { statisticsFullScreen = false },
+                selection = selectionLabel,
+                onClose = { fullScreen = null },
             )
+            else -> Unit
         }
     }
 }
+
+private val AnalysisUiState.hasFullScreen: Boolean
+    get() = when (selection.tab) {
+        AnalysisTab.CHART -> readings.size >= CHART_MIN_READINGS
+        AnalysisTab.STATISTICS -> statistics.total != null
+        AnalysisTab.DISTRIBUTION -> false
+    }
 
 /** Side by side where the longest option fits into both fields, else stacked. */
 @Composable

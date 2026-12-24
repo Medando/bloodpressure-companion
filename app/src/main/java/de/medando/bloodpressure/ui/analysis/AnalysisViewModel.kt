@@ -9,8 +9,11 @@ import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.Statistics
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
@@ -28,6 +31,7 @@ import java.time.DayOfWeek
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Provider
@@ -39,6 +43,10 @@ data class AnalysisUiState(
     val statistics: Statistics = Statistics(),
     /** The stored first day of week, else the locale's; weekday charts start on it. */
     val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
+    /** The user's target range, else the guideline's default; the chart shows it. */
+    val targetRange: TargetRange = Settings().effectiveTargetRange,
+    /** The device time zone the readings were filtered in; the chart's time axis is local to it. */
+    val zone: ZoneId = ZoneOffset.UTC,
     /** False until the stored selection arrives, so defaults don't flash before the user's choice. */
     val isLoaded: Boolean = false,
 )
@@ -80,6 +88,8 @@ class AnalysisViewModel @Inject constructor(
                 readings = filtered,
                 statistics = Statistics.of(filtered, zone, settings.timesOfDay),
                 firstDayOfWeek = firstDayOfWeek,
+                targetRange = settings.effectiveTargetRange,
+                zone = zone,
                 isLoaded = true,
             )
         }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalysisUiState())
