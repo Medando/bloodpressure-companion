@@ -62,4 +62,6 @@ enum class AnalysisTab { CHART, STATISTICS, DISTRIBUTION }
 data class AnalysisSelection(
     val filter: ReadingFilter = ReadingFilter(),
     val tab: AnalysisTab = AnalysisTab.CHART,
+    /** What the distribution categorizes on. */
+    val basis: ClassificationBasis = ClassificationBasis.BOTH,
 )

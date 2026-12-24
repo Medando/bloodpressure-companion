@@ -48,9 +48,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.TimeOfDay
-import de.medando.bloodpressure.ui.PlaceholderScreen
 
 /** `null` is any time of day. */
 private val TIME_OF_DAY_OPTIONS = listOf(null) + TimeOfDay.entries
@@ -64,6 +64,7 @@ fun AnalysisScreen(viewModel: AnalysisViewModel = hiltViewModel()) {
         onPeriodChange = viewModel::onPeriodChange,
         onTimeOfDayChange = viewModel::onTimeOfDayChange,
         onTabChange = viewModel::onTabChange,
+        onBasisChange = viewModel::onBasisChange,
     )
 }
 
@@ -74,6 +75,7 @@ fun AnalysisContent(
     onPeriodChange: (Period) -> Unit,
     onTimeOfDayChange: (TimeOfDay?) -> Unit,
     onTabChange: (AnalysisTab) -> Unit,
+    onBasisChange: (ClassificationBasis) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf<AnalysisTab?>(null) }
@@ -122,8 +124,8 @@ fun AnalysisContent(
                     Modifier.weight(1f),
                 )
                 AnalysisTab.STATISTICS -> StatisticsTab(uiState.statistics, uiState.firstDayOfWeek, Modifier.weight(1f))
-                // Until AN-4 fills it.
-                else -> PlaceholderScreen(selection.tab.label, Modifier.weight(1f))
+                AnalysisTab.DISTRIBUTION ->
+                    DistributionTab(uiState.distribution, selection.basis, onBasisChange, Modifier.weight(1f))
             }
         }
         val selectionLabel = stringResource(

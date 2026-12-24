@@ -153,4 +153,10 @@
     <string name="chart_too_few_text">The chart needs at least two readings for this period and time of day.</string>
     <string name="chart_description">Systolic, diastolic and pulse over time</string>
     <string name="chart_explanation">Shaded bands show the target range, dashed lines the highest value in the period. Tap the chart to see a reading and its comment.</string>
+    <string name="distribution_basis">Categorize by</string>
+    <string name="distribution_category">Category</string>
+    <string name="distribution_count">Count</string>
+    <string name="distribution_share">Share</string>
+    <string name="distribution_percent">%1$d%%</string>
+    <string name="distribution_percent_below">&lt;%1$d%%</string>
 </resources>

@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
@@ -55,7 +56,11 @@ class DataStoreSettingsRepositoryTest {
         name = "Ada Lovelace",
         dateOfBirth = LocalDate.of(1960, 2, 29),
         disclaimerAccepted = true,
-        analysis = AnalysisSelection(ReadingFilter(Period.CURRENT_WEEK, TimeOfDay.NIGHT), AnalysisTab.DISTRIBUTION),
+        analysis = AnalysisSelection(
+            ReadingFilter(Period.CURRENT_WEEK, TimeOfDay.NIGHT),
+            AnalysisTab.DISTRIBUTION,
+            ClassificationBasis.DIASTOLIC,
+        ),
     )
 
     @Test
@@ -180,7 +185,12 @@ class DataStoreSettingsRepositoryTest {
         repository.update { custom }
 
         assertEquals(
-            mapOf("analysis_period" to "CURRENT_WEEK", "analysis_time_of_day" to "NIGHT", "analysis_tab" to "DISTRIBUTION"),
+            mapOf(
+                "analysis_period" to "CURRENT_WEEK",
+                "analysis_time_of_day" to "NIGHT",
+                "analysis_tab" to "DISTRIBUTION",
+                "analysis_basis" to "DIASTOLIC",
+            ),
             dataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys { it.startsWith("analysis_") },
         )
     }
@@ -195,11 +205,21 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `basis on both removes the stored one`() = scope.runTest {
+        repository.update { custom }
+        repository.update { it.copy(analysis = it.analysis.copy(basis = ClassificationBasis.BOTH)) }
+
+        assertEquals(ClassificationBasis.BOTH, repository.settings.first().analysis.basis)
+        assertTrue("analysis_basis" !in storedKeys())
+    }
+
+    @Test
     fun `unknown stored analysis selection falls back to the defaults`() = scope.runTest {
         dataStore.edit {
             it[stringPreferencesKey("analysis_period")] = "LAST_YEAR"
             it[stringPreferencesKey("analysis_time_of_day")] = "NOON"
             it[stringPreferencesKey("analysis_tab")] = "WEIGHT"
+            it[stringPreferencesKey("analysis_basis")] = "PULSE"
         }
 
         assertEquals(AnalysisSelection(), repository.settings.first().analysis)

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
@@ -55,6 +56,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val analysisPeriod = stringPreferencesKey("analysis_period")
         val analysisTimeOfDay = stringPreferencesKey("analysis_time_of_day")
         val analysisTab = stringPreferencesKey("analysis_tab")
+        val analysisBasis = stringPreferencesKey("analysis_basis")
     }
 
     private fun Preferences.toSettings(): Settings {
@@ -84,6 +86,7 @@ class DataStoreSettingsRepository @Inject constructor(
                     timeOfDay = enum<TimeOfDay>(Keys.analysisTimeOfDay),
                 ),
                 tab = enum<AnalysisTab>(Keys.analysisTab) ?: DEFAULTS.analysis.tab,
+                basis = enum<ClassificationBasis>(Keys.analysisBasis) ?: DEFAULTS.analysis.basis,
             ),
         )
     }
@@ -113,5 +116,6 @@ class DataStoreSettingsRepository @Inject constructor(
         set(Keys.analysisPeriod, s.analysis.filter.period.takeIf { it != DEFAULTS.analysis.filter.period }?.name)
         set(Keys.analysisTimeOfDay, s.analysis.filter.timeOfDay?.name)
         set(Keys.analysisTab, s.analysis.tab.takeIf { it != DEFAULTS.analysis.tab }?.name)
+        set(Keys.analysisBasis, s.analysis.basis.takeIf { it != DEFAULTS.analysis.basis }?.name)
     }
 }

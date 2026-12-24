@@ -144,4 +144,10 @@
     <string name="chart_too_few_text">Für das Diagramm sind mindestens zwei Messwerte in diesem Zeitraum und dieser Tageszeit nötig.</string>
     <string name="chart_description">Systolisch, diastolisch und Puls im Zeitverlauf</string>
     <string name="chart_explanation">Flächen zeigen den Zielbereich, gestrichelte Linien den höchsten Wert im Zeitraum. Tippen Sie auf das Diagramm, um einen Messwert und seinen Kommentar zu sehen.</string>
+    <string name="distribution_basis">Einstufen nach</string>
+    <string name="distribution_category">Kategorie</string>
+    <string name="distribution_count">Anzahl</string>
+    <string name="distribution_share">Anteil</string>
+    <string name="distribution_percent">%1$d %%</string>
+    <string name="distribution_percent_below">&lt;%1$d %%</string>
 </resources>

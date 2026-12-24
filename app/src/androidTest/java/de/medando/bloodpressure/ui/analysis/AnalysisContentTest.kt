@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
@@ -41,6 +42,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.Distribution
+import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
@@ -109,6 +113,10 @@ class AnalysisContentTest {
                         onTabChange = {
                             events += "tab $it"
                             select { s -> s.copy(tab = it) }
+                        },
+                        onBasisChange = {
+                            events += "basis $it"
+                            select { s -> s.copy(basis = it) }
                         },
                     )
                 }
@@ -318,13 +326,104 @@ class AnalysisContentTest {
         fullScreenButton().assertDoesNotExist()
     }
 
-    @Test
-    fun distributionStaysPlaceholder() {
-        setContent(withStatistics.copy(selection = AnalysisSelection(tab = AnalysisTab.DISTRIBUTION)))
+    /** Under ESC 2024: two non-elevated, one elevated, one hypertension. */
+    private fun withDistribution(basis: ClassificationBasis = ClassificationBasis.BOTH) = listOf(
+        reading("2026-11-28T07:00", 110, 65, 60),
+        reading("2026-11-28T08:00", 115, 68, 60),
+        reading("2026-11-28T19:00", 130, 75, 60),
+        reading("2026-11-28T20:00", 150, 95, 60),
+    ).let { readings ->
+        loaded.copy(
+            selection = AnalysisSelection(tab = AnalysisTab.DISTRIBUTION, basis = basis),
+            readings = readings,
+            distribution = Distribution.of(readings, Guideline.ESC_2024, basis),
+        )
+    }
 
-        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertExists()
-        compose.onNodeWithText(string(R.string.statistics_total)).assertDoesNotExist()
+    private fun percent(value: Int) = string(R.string.distribution_percent, value)
+    private fun chip(@StringRes label: Int) = compose.onNodeWithText(string(label))
+
+    @Test
+    fun distributionShowsEveryCategoryWithCountAndPercent() {
+        setContent(withDistribution())
+
+        listOf(R.string.distribution_category, R.string.distribution_count, R.string.distribution_share)
+            .forEach { compose.onNodeWithText(string(it)).assertExists() }
+        listOf(
+            R.string.category_name_low, R.string.category_name_non_elevated,
+            R.string.category_name_elevated, R.string.category_name_hypertension,
+        ).forEach { compose.onNodeWithText(string(it)).assertExists() }
+        compose.onNodeWithText(string(R.string.category_name_optimal)).assertDoesNotExist()
+        compose.onNodeWithText("0").assertExists()
+        compose.onNodeWithText("2").assertExists()
+        compose.onAllNodesWithText("1").assertCountEquals(2)
+        compose.onNodeWithText(percent(0)).assertExists()
+        compose.onNodeWithText(percent(50)).assertExists()
+        compose.onAllNodesWithText(percent(25)).assertCountEquals(2)
+        compose.onNodeWithText(string(R.string.statistics_total)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("4").assertExists()
+        compose.onNodeWithText(percent(100)).assertExists()
+        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
         fullScreenButton().assertDoesNotExist()
+    }
+
+    @Test
+    fun shareRoundedDownToZeroShowsBelowOnePercent() {
+        // 1 of 250 hypertension is 0.4 %.
+        val readings = List(249) { reading("2026-11-28T07:00", 110, 65, 60) } + reading("2026-11-28T19:00", 150, 95, 60)
+        setContent(
+            loaded.copy(
+                selection = AnalysisSelection(tab = AnalysisTab.DISTRIBUTION),
+                readings = readings,
+                distribution = Distribution.of(readings, Guideline.ESC_2024, ClassificationBasis.BOTH),
+            ),
+        )
+
+        compose.onNodeWithText(string(R.string.distribution_percent_below, 1)).assertExists()
+        compose.onAllNodesWithText(percent(0)).assertCountEquals(2)
+        // Non-elevated and the total.
+        compose.onAllNodesWithText(percent(100)).assertCountEquals(2)
+    }
+
+    @Test
+    fun distributionWithoutReadingsShowsEmptyState() {
+        setContent(loaded.copy(selection = AnalysisSelection(tab = AnalysisTab.DISTRIBUTION)))
+
+        compose.onNodeWithText(string(R.string.statistics_empty_title)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.statistics_empty_text)).assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.distribution_category)).assertDoesNotExist()
+        chip(R.string.field_systolic).assertDoesNotExist()
+    }
+
+    @Test
+    fun basisTogglesForwardChoiceAndKeepOneOn() {
+        setContent(withDistribution())
+
+        chip(R.string.field_systolic).assertIsSelected().assertIsEnabled()
+        chip(R.string.field_diastolic).assertIsSelected().assertIsEnabled()
+
+        chip(R.string.field_systolic).performClick()
+        chip(R.string.field_systolic).assertIsNotSelected().assertIsEnabled()
+        // The only one on stays on.
+        chip(R.string.field_diastolic).assertIsEnabled().performClick()
+        chip(R.string.field_diastolic).assertIsSelected().assertIsEnabled()
+        compose.onNodeWithText(percent(50)).assertExists()
+
+        chip(R.string.field_systolic).performClick()
+        chip(R.string.field_diastolic).performClick()
+        chip(R.string.field_diastolic).assertIsNotSelected()
+        chip(R.string.field_systolic).assertIsEnabled().performClick()
+        chip(R.string.field_systolic).assertIsSelected()
+
+        assertEquals(listOf("basis DIASTOLIC", "basis BOTH", "basis SYSTOLIC"), events)
+    }
+
+    @Test
+    fun distributionShowsTheStoredBasis() {
+        setContent(withDistribution(ClassificationBasis.SYSTOLIC))
+
+        chip(R.string.field_systolic).assertIsSelected()
+        chip(R.string.field_diastolic).assertIsNotSelected()
     }
 
     private fun inDialog(text: String) = compose.onNode(hasText(text) and hasAnyAncestor(isDialog()))
@@ -354,7 +453,13 @@ class AnalysisContentTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                AnalysisContent(uiState = withStatistics, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+                AnalysisContent(
+                    uiState = withStatistics,
+                    onPeriodChange = {},
+                    onTimeOfDayChange = {},
+                    onTabChange = {},
+                    onBasisChange = {},
+                )
             }
         }
 
@@ -464,7 +569,13 @@ class AnalysisContentTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                AnalysisContent(uiState = chart, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+                AnalysisContent(
+                    uiState = chart,
+                    onPeriodChange = {},
+                    onTimeOfDayChange = {},
+                    onTabChange = {},
+                    onBasisChange = {},
+                )
             }
         }
 
@@ -498,7 +609,13 @@ class AnalysisContentTest {
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
             MaterialTheme {
-                AnalysisContent(uiState = chart, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+                AnalysisContent(
+                    uiState = chart,
+                    onPeriodChange = {},
+                    onTimeOfDayChange = {},
+                    onTabChange = {},
+                    onBasisChange = {},
+                )
             }
         }
 
@@ -552,7 +669,13 @@ class AnalysisContentTest {
         var uiState by mutableStateOf(chart)
         compose.setContent {
             MaterialTheme {
-                AnalysisContent(uiState = uiState, onPeriodChange = {}, onTimeOfDayChange = {}, onTabChange = {})
+                AnalysisContent(
+                    uiState = uiState,
+                    onPeriodChange = {},
+                    onTimeOfDayChange = {},
+                    onTabChange = {},
+                    onBasisChange = {},
+                )
             }
         }
         chartNode().performTouchInput { click(centerLeft) }

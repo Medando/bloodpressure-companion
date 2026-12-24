@@ -7,6 +7,8 @@ import de.medando.bloodpressure.di.DefaultDispatcher
 import de.medando.bloodpressure.di.SystemLocale
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.Distribution
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.Settings
@@ -41,6 +43,8 @@ data class AnalysisUiState(
     /** The readings [selection] covers, newest first. */
     val readings: List<Reading> = emptyList(),
     val statistics: Statistics = Statistics(),
+    /** Of [readings] under the selected guideline, on [AnalysisSelection.basis]. */
+    val distribution: Distribution = Distribution(),
     /** The stored first day of week, else the locale's; weekday charts start on it. */
     val firstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     /** The user's target range, else the guideline's default; the chart shows it. */
@@ -87,6 +91,7 @@ class AnalysisViewModel @Inject constructor(
                 selection = settings.analysis,
                 readings = filtered,
                 statistics = Statistics.of(filtered, zone, settings.timesOfDay),
+                distribution = Distribution.of(filtered, settings.guideline, settings.analysis.basis),
                 firstDayOfWeek = firstDayOfWeek,
                 targetRange = settings.effectiveTargetRange,
                 zone = zone,
@@ -101,6 +106,8 @@ class AnalysisViewModel @Inject constructor(
         updateSelection { it.copy(filter = it.filter.copy(timeOfDay = timeOfDay)) }
 
     fun onTabChange(tab: AnalysisTab) = updateSelection { it.copy(tab = tab) }
+
+    fun onBasisChange(basis: ClassificationBasis) = updateSelection { it.copy(basis = basis) }
 
     private fun updateSelection(transform: (AnalysisSelection) -> AnalysisSelection) {
         viewModelScope.launch { settings.update { it.copy(analysis = transform(it.analysis)) } }

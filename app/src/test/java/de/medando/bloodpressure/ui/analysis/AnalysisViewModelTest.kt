@@ -2,6 +2,9 @@ package de.medando.bloodpressure.ui.analysis
 
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.Category
+import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.Distribution
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
@@ -72,13 +75,13 @@ class AnalysisViewModelTest {
 
     private val zone = ZoneId.of("Europe/Berlin")
     private fun at(local: String) = LocalDateTime.parse(local).atZone(zone).toInstant()
-    private fun reading(id: Long, local: String) =
-        Reading(id = id, measuredAt = at(local), systolic = 120, diastolic = 80, pulse = 70)
+    private fun reading(id: Long, local: String, systolic: Int = 120, diastolic: Int = 80) =
+        Reading(id = id, measuredAt = at(local), systolic = systolic, diastolic = diastolic, pulse = 70)
 
     // Saturday 2026-11-28, 22:00 in Berlin; newest first, like the repository.
     private val tonight = reading(1, "2026-11-28T21:30")
-    private val thisMorning = reading(2, "2026-11-28T07:00")
-    private val sunday = reading(3, "2026-11-22T07:00")
+    private val thisMorning = reading(2, "2026-11-28T07:00", systolic = 145, diastolic = 75)
+    private val sunday = reading(3, "2026-11-22T07:00", systolic = 110, diastolic = 65)
     private val lastMonth = reading(4, "2026-10-15T07:00")
     private val lastYear = reading(5, "2025-11-28T23:30")
 
@@ -265,5 +268,47 @@ class AnalysisViewModelTest {
     @Test
     fun `exposes the zone the readings were filtered in`() = test {
         assertEquals(zone, state.zone)
+    }
+
+    private fun counts() = state.distribution.shares.associate { it.category to it.count }
+
+    @Test
+    fun `distribution covers the filtered readings under the stored guideline`() = test {
+        assertEquals(Distribution.of(listOf(tonight, thisMorning, sunday), Guideline.ESC_2024, ClassificationBasis.BOTH), state.distribution)
+        assertEquals(
+            mapOf(Category.LOW to 0, Category.NON_ELEVATED to 1, Category.ELEVATED to 1, Category.HYPERTENSION to 1),
+            counts(),
+        )
+
+        settings.update { it.copy(guideline = Guideline.ESH_2023) }
+        assertEquals(1, counts()[Category.GRADE_1])
+
+        select(Period.TODAY, TimeOfDay.EVENING)
+        assertEquals(1, state.distribution.total)
+    }
+
+    @Test
+    fun `changing the basis stores it and recounts`() = test {
+        viewModel.onBasisChange(ClassificationBasis.DIASTOLIC)
+
+        assertEquals(ClassificationBasis.DIASTOLIC, settings.settings.value.analysis.basis)
+        assertEquals(ClassificationBasis.DIASTOLIC, state.selection.basis)
+        assertEquals(
+            mapOf(Category.LOW to 0, Category.NON_ELEVATED to 1, Category.ELEVATED to 2, Category.HYPERTENSION to 0),
+            counts(),
+        )
+
+        viewModel.onBasisChange(ClassificationBasis.SYSTOLIC)
+        assertEquals(
+            mapOf(Category.LOW to 0, Category.NON_ELEVATED to 1, Category.ELEVATED to 1, Category.HYPERTENSION to 1),
+            counts(),
+        )
+    }
+
+    @Test
+    fun `distribution is empty without readings in the filter`() = test {
+        select(Period.TODAY, TimeOfDay.AFTERNOON)
+
+        assertEquals(Distribution(), state.distribution)
     }
 }
