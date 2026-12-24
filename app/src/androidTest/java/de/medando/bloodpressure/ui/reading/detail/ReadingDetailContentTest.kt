@@ -66,8 +66,8 @@ class ReadingDetailContentTest {
     )
     private val bare = Reading(id = 4, measuredAt = Instant.EPOCH, systolic = 85, diastolic = 55, pulse = 58)
 
-    private fun loaded(reading: Reading, category: Category) =
-        ReadingDetailUiState(ReadingItem(reading, measuredAt, category), isLoaded = true)
+    private fun loaded(reading: Reading, category: Category, isAboveTarget: Boolean = false) =
+        ReadingDetailUiState(ReadingItem(reading, measuredAt, category, isAboveTarget), isLoaded = true)
 
     private fun setContent(uiState: ReadingDetailUiState) {
         compose.setContent {
@@ -104,6 +104,13 @@ class ReadingDetailContentTest {
     }
 
     @Test
+    fun marksAReadingAboveTarget() {
+        setContent(loaded(full, Category.CRISIS, isAboveTarget = true))
+
+        assertShown(string(R.string.readings_above_target))
+    }
+
+    @Test
     fun missingDetailsShowNoneAndNoComment() {
         setContent(loaded(bare, Category.LOW))
 
@@ -111,6 +118,7 @@ class ReadingDetailContentTest {
         assertShown(string(R.string.field_sleep))
         compose.onNodeWithText(string(R.string.field_comment)).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.readings_no_comment)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.readings_above_target)).assertDoesNotExist()
     }
 
     @Test

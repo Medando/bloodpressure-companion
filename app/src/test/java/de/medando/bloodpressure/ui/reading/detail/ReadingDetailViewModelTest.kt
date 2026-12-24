@@ -4,6 +4,7 @@ import de.medando.bloodpressure.domain.model.Category
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -104,6 +105,18 @@ class ReadingDetailViewModelTest {
         settings.update { it.copy(guideline = Guideline.ESH_2023) }
 
         assertEquals(Category.NORMAL, state.item?.category)
+    }
+
+    @Test
+    fun `flags a reading above the target`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.rows.value = mapOf(reading.id to reading)
+
+        assertEquals(true, state.item?.isAboveTarget)
+
+        settings.update { it.copy(targetRange = TargetRange(125, 82)) }
+
+        assertEquals(false, state.item?.isAboveTarget)
     }
 
     @Test

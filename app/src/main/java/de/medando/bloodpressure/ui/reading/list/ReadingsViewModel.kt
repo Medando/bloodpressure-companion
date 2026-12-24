@@ -29,7 +29,7 @@ data class ReadingItem(
     val reading: Reading,
     val measuredAt: LocalDateTime,
     val category: Category,
-    val isAboveTarget: Boolean = false,
+    val isAboveTarget: Boolean,
 )
 
 data class MonthGroup(val month: YearMonth, val readings: List<ReadingItem>)

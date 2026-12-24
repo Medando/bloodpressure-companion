@@ -8,6 +8,8 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.medando.bloodpressure.di.DefaultDispatcher
 import de.medando.bloodpressure.domain.model.category
+import de.medando.bloodpressure.domain.model.effectiveTargetRange
+import de.medando.bloodpressure.domain.model.isAboveTarget
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import de.medando.bloodpressure.ui.reading.list.ReadingItem
@@ -44,10 +46,12 @@ class ReadingDetailViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<ReadingDetailUiState> = combine(
         readings.observe(id),
-        settings.settings.map { it.guideline }.distinctUntilChanged(),
-    ) { reading, guideline ->
+        settings.settings.map { it.guideline to it.effectiveTargetRange }.distinctUntilChanged(),
+    ) { reading, (guideline, target) ->
         ReadingDetailUiState(
-            item = reading?.let { ReadingItem(it, LocalDateTime.ofInstant(it.measuredAt, zone.get()), it.category(guideline)) },
+            item = reading?.let {
+                ReadingItem(it, LocalDateTime.ofInstant(it.measuredAt, zone.get()), it.category(guideline), it.isAboveTarget(target))
+            },
             isLoaded = true,
         )
     }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReadingDetailUiState())
