@@ -12,7 +12,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object SettingsRoute : NavKey
 
 /** Detail screens, shown on top of a tab. */
-@Serializable data object ReadingEditorRoute : NavKey
+@Serializable data class ReadingEditorRoute(val id: Long? = null) : NavKey
 @Serializable data object DevicesRoute : NavKey
 @Serializable data class ReadingDetailRoute(val id: Long) : NavKey
 

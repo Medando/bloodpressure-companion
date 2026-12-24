@@ -42,6 +42,7 @@ class ReadingDetailContentTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
+    private var edits = 0
     private var deletes = 0
     private var backs = 0
 
@@ -72,7 +73,7 @@ class ReadingDetailContentTest {
     private fun setContent(uiState: ReadingDetailUiState) {
         compose.setContent {
             MaterialTheme {
-                ReadingDetailContent(uiState = uiState, onDelete = { deletes++ }, onBack = { backs++ })
+                ReadingDetailContent(uiState = uiState, onEdit = { edits++ }, onDelete = { deletes++ }, onBack = { backs++ })
             }
         }
     }
@@ -136,7 +137,18 @@ class ReadingDetailContentTest {
 
         compose.onNodeWithText(string(R.string.reading_detail_title)).assertExists()
         compose.onNodeWithText(string(R.string.field_pulse)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(string(R.string.action_edit_reading)).assertDoesNotExist()
         compose.onNodeWithContentDescription(string(R.string.action_delete_reading)).assertDoesNotExist()
+    }
+
+    @Test
+    fun editButtonForwardsClick() {
+        setContent(loaded(full, Category.CRISIS))
+
+        compose.onNodeWithContentDescription(string(R.string.action_edit_reading)).performClick()
+
+        assertEquals(1, edits)
+        assertEquals(0, deletes)
     }
 
     @Test

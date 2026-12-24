@@ -64,6 +64,7 @@ import kotlin.time.Duration
 @Composable
 fun ReadingDetailScreen(
     id: Long,
+    onEdit: () -> Unit,
     onDone: () -> Unit,
     viewModel: ReadingDetailViewModel = hiltViewModel<ReadingDetailViewModel, ReadingDetailViewModel.Factory> { it.create(id) },
 ) {
@@ -72,13 +73,14 @@ fun ReadingDetailScreen(
     LaunchedEffect(uiState.isGone) {
         if (uiState.isGone) currentOnDone()
     }
-    ReadingDetailContent(uiState = uiState, onDelete = viewModel::delete, onBack = onDone)
+    ReadingDetailContent(uiState = uiState, onEdit = onEdit, onDelete = viewModel::delete, onBack = onDone)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingDetailContent(
     uiState: ReadingDetailUiState,
+    onEdit: () -> Unit,
     onDelete: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -98,6 +100,9 @@ fun ReadingDetailContent(
                 },
                 actions = {
                     if (item != null) {
+                        IconButton(onClick = onEdit) {
+                            Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.action_edit_reading))
+                        }
                         IconButton(onClick = { confirmDelete = true }) {
                             Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.action_delete_reading))
                         }

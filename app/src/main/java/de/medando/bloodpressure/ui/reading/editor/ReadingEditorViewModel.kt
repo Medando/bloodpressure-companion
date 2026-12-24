@@ -3,6 +3,9 @@ package de.medando.bloodpressure.ui.reading.editor
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
@@ -12,6 +15,7 @@ import de.medando.bloodpressure.domain.repository.ReadingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,7 +27,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
-import javax.inject.Inject
 import javax.inject.Provider
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -51,17 +54,21 @@ data class ReadingEditorUiState(
     val devices: List<String> = emptyList(),
     val sleep: Map<SleepField, String> = SleepField.entries.associateWith { "" },
     val comment: String = "",
+    /** Editing a stored reading (IN-5) rather than adding one. */
+    val isEditing: Boolean = false,
     /** True until the initial values are loaded; the form is hidden meanwhile. */
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSaved: Boolean = false,
+    /** The edited reading was deleted meanwhile; the screen closes without saving. */
+    val isGone: Boolean = false,
 ) {
     fun isValid(field: ValueField): Boolean = values.getValue(field).toIntOrNull() in Reading.VALUE_RANGE
     fun isValid(field: SleepField): Boolean = sleep.getValue(field).let { it.isEmpty() || it.toIntOrNull() in field.range }
     val isSleepWithinDay: Boolean get() = sleepTotal <= MAX_SLEEP
     /** Stays false after a successful save, so a second tap cannot store a duplicate. */
     val canSave: Boolean
-        get() = !isLoading && !isSaving && !isSaved &&
+        get() = !isLoading && !isSaving && !isSaved && !isGone &&
             ValueField.entries.all(::isValid) && SleepField.entries.all(::isValid) && isSleepWithinDay
 
     /** The device list, plus the selected device if it isn't on it (e.g. on an edited reading). */
@@ -82,8 +89,10 @@ data class ReadingEditorUiState(
     }
 }
 
-@HiltViewModel
-class ReadingEditorViewModel @Inject constructor(
+/** Adds a reading, or edits the stored reading [id] when it isn't `null`. */
+@HiltViewModel(assistedFactory = ReadingEditorViewModel.Factory::class)
+class ReadingEditorViewModel @AssistedInject constructor(
+    @Assisted private val id: Long?,
     private val savedStateHandle: SavedStateHandle,
     private val readings: ReadingRepository,
     private val devices: DeviceRepository,
@@ -93,12 +102,19 @@ class ReadingEditorViewModel @Inject constructor(
 
     private val openedAt = ZonedDateTime.ofInstant(clock.instant(), zone.get())
 
-    /** Offset of "now", so an untouched time in a DST overlap is saved at the instant it was taken. */
-    private val preferredOffset: ZoneOffset =
+    /**
+     * Offset of "now", or of an edited reading's time, so an untouched time in a DST overlap is saved at the
+     * instant it was taken.
+     */
+    private var preferredOffset: ZoneOffset =
         savedStateHandle[KEY_OFFSET] ?: openedAt.offset.also { savedStateHandle[KEY_OFFSET] = it }
+        set(value) {
+            savedStateHandle[KEY_OFFSET] = value
+            field = value
+        }
 
     // State is mirrored into the SavedStateHandle so it survives process death; `loaded` skips the
-    // pre-fill after a restore.
+    // pre-fill or the load of an edited reading after a restore.
     private val _uiState = MutableStateFlow(
         ReadingEditorUiState(
             measuredAt = savedStateHandle[KEY_MEASURED_AT]
@@ -109,13 +125,25 @@ class ReadingEditorViewModel @Inject constructor(
             device = savedStateHandle[KEY_DEVICE],
             sleep = SleepField.entries.associateWith { savedStateHandle[it.key] ?: "" },
             comment = savedStateHandle[KEY_COMMENT] ?: "",
+            isEditing = id != null,
             isLoading = KEY_LOADED !in savedStateHandle,
         ),
     )
     val uiState: StateFlow<ReadingEditorUiState> = _uiState.asStateFlow()
 
     init {
-        if (_uiState.value.isLoading) {
+        if (id != null) {
+            viewModelScope.launch {
+                // Keeps watching, so a deletion meanwhile closes the editor instead of saving a revived copy.
+                combine(readings.observe(id), devices.observeAll()) { reading, listed -> reading to listed }
+                    .collect { (reading, listed) ->
+                        when {
+                            reading == null -> _uiState.update { it.copy(isGone = true) }
+                            _uiState.value.isLoading -> load(reading, listed)
+                        }
+                    }
+            }
+        } else if (_uiState.value.isLoading) {
             // Waits for both, as the device list may arrive after the latest reading.
             viewModelScope.launch { prefill(readings.observeLatest().first(), devices.observeAll().first()) }
         }
@@ -145,6 +173,25 @@ class ReadingEditorViewModel @Inject constructor(
             onPositionChange(latest.position)
             setDevice(latest.device?.takeIf { it in listed }, isListed = true)
         }
+        savedStateHandle[KEY_LOADED] = true
+        _uiState.update { it.copy(isLoading = false) }
+    }
+
+    /** Copies all fields of the edited [reading]; its device stays even if it is no longer on [listed]. */
+    private fun load(reading: Reading, listed: List<String>) {
+        ValueField.entries.forEach { setValue(it, it.of(reading).toString()) }
+        val measuredAt = ZonedDateTime.ofInstant(reading.measuredAt, zone.get())
+        preferredOffset = measuredAt.offset
+        setMeasuredAt(measuredAt.toLocalDateTime())
+        onSiteChange(reading.site)
+        onPositionChange(reading.position)
+        setDevice(reading.device, isListed = reading.device in listed)
+        // Zero parts stay empty, as in the detail screen.
+        reading.sleep?.toComponents { hours, minutes, _, _ ->
+            onSleepChange(SleepField.HOURS, hours.takeIf { it > 0 }?.toString().orEmpty())
+            onSleepChange(SleepField.MINUTES, minutes.takeIf { it > 0 }?.toString().orEmpty())
+        }
+        onCommentChange(reading.comment.orEmpty())
         savedStateHandle[KEY_LOADED] = true
         _uiState.update { it.copy(isLoading = false) }
     }
@@ -207,11 +254,17 @@ class ReadingEditorViewModel @Inject constructor(
         if (!state.canSave) return
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
+            // Saving under the id of a deleted reading would revive it.
+            if (id != null && readings.get(id) == null) {
+                _uiState.update { it.copy(isSaving = false, isGone = true) }
+                return@launch
+            }
             // A failing local insert is a bug, not a user-recoverable state: let it crash.
             // A device on the reading is always on the list, also one an edited reading brought along (IN-4).
             state.device?.let { devices.add(it) }
             readings.save(
                 Reading(
+                    id = id ?: 0,
                     measuredAt = ZonedDateTime.ofLocal(state.measuredAt, zone.get(), preferredOffset).toInstant(),
                     systolic = state.values.getValue(ValueField.SYSTOLIC).toInt(),
                     diastolic = state.values.getValue(ValueField.DIASTOLIC).toInt(),
@@ -228,6 +281,11 @@ class ReadingEditorViewModel @Inject constructor(
     }
 
     private val SleepField.key get() = "sleep_$name"
+
+    @AssistedFactory
+    interface Factory {
+        fun create(id: Long?): ReadingEditorViewModel
+    }
 
     private companion object {
         const val MAX_DIGITS = 3

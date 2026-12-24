@@ -88,17 +88,19 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-/** Stateful entry point: wires the ViewModel to [ReadingEditorContent]. */
+/** Stateful entry point: wires the ViewModel for a new reading, or for editing reading [id], to [ReadingEditorContent]. */
 @Composable
 fun ReadingEditorScreen(
+    id: Long?,
     onDone: () -> Unit,
     onManageDevices: () -> Unit,
-    viewModel: ReadingEditorViewModel = hiltViewModel(),
+    viewModel: ReadingEditorViewModel = hiltViewModel<ReadingEditorViewModel, ReadingEditorViewModel.Factory> { it.create(id) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val currentOnDone by rememberUpdatedState(onDone)
-    LaunchedEffect(uiState.isSaved) {
-        if (uiState.isSaved) currentOnDone()
+    val isDone = uiState.isSaved || uiState.isGone
+    LaunchedEffect(isDone) {
+        if (isDone) currentOnDone()
     }
     ReadingEditorContent(
         uiState = uiState,
@@ -139,7 +141,9 @@ fun ReadingEditorContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.reading_editor_title_new)) },
+                title = {
+                    Text(stringResource(if (uiState.isEditing) R.string.reading_editor_title_edit else R.string.reading_editor_title_new))
+                },
                 navigationIcon = {
                     IconButton(onClick = onCancel) {
                         Icon(painterResource(R.drawable.ic_close), stringResource(R.string.action_cancel))

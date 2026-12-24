@@ -100,6 +100,34 @@ class ReadingEditorContentTest {
     }
 
     @Test
+    fun titleShowsNewOrEdit() {
+        setContent()
+        compose.onNodeWithText(string(R.string.reading_editor_title_new)).assertExists()
+        compose.onNodeWithText(string(R.string.reading_editor_title_edit)).assertDoesNotExist()
+    }
+
+    @Test
+    fun editShowsTheReadingWithEditTitle() {
+        setContent(
+            defaultState.copy(
+                values = mapOf(ValueField.SYSTOLIC to "142", ValueField.DIASTOLIC to "91", ValueField.PULSE to "58"),
+                site = MeasurementSite.LEFT_WRIST,
+                device = "Cuff",
+                sleep = mapOf(SleepField.HOURS to "7", SleepField.MINUTES to ""),
+                comment = "after coffee",
+                isEditing = true,
+            ),
+        )
+
+        compose.onNodeWithText(string(R.string.reading_editor_title_edit)).assertExists()
+        compose.onNodeWithText(string(R.string.reading_editor_title_new)).assertDoesNotExist()
+        listOf("142", "91", "58", string(R.string.site_left_wrist), "Cuff", "7", "after coffee").forEach {
+            compose.onNodeWithText(it).performScrollTo().assertExists()
+        }
+        compose.onNodeWithText(string(R.string.action_save)).assertIsEnabled()
+    }
+
+    @Test
     fun hidesFieldsAndDisablesSaveWhileLoading() {
         setContent(defaultState.copy(isLoading = true))
 

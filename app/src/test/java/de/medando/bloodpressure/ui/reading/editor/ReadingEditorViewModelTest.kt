@@ -10,9 +10,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -41,14 +43,20 @@ class ReadingEditorViewModelTest {
     private class FakeReadingRepository : ReadingRepository {
         val saved = mutableListOf<Reading>()
         var latest: Reading? = null
+        /** Stored readings by id, for editing. */
+        val stored = MutableStateFlow<Map<Long, Reading>>(emptyMap())
         override fun observeAll(): Flow<List<Reading>> = emptyFlow()
         override fun observeLatest(): Flow<Reading?> = flowOf(latest)
-        override fun observe(id: Long): Flow<Reading?> = emptyFlow()
-        override suspend fun get(id: Long): Reading? = null
-        override suspend fun delete(id: Long) = Unit
+        override fun observe(id: Long): Flow<Reading?> = stored.map { it[id] }.distinctUntilChanged()
+        override suspend fun get(id: Long): Reading? = stored.value[id]
+        override suspend fun delete(id: Long) {
+            stored.value -= id
+        }
         override suspend fun save(reading: Reading): Long {
             saved += reading
-            return saved.size.toLong()
+            val id = reading.id.takeIf { it != 0L } ?: saved.size.toLong()
+            stored.value += id to reading.copy(id = id)
+            return id
         }
     }
 
@@ -90,13 +98,20 @@ class ReadingEditorViewModelTest {
         viewModel = createViewModel()
     }
 
-    /** Creates the ViewModel without running the pre-fill. */
-    private fun newViewModel(handle: SavedStateHandle = savedStateHandle) =
-        ReadingEditorViewModel(handle, repository, devices, Clock.fixed(now, ZoneOffset.UTC)) { zone }
+    /** Creates the ViewModel without running the pre-fill; [id] edits that reading. */
+    private fun newViewModel(handle: SavedStateHandle = savedStateHandle, id: Long? = null) =
+        ReadingEditorViewModel(id, handle, repository, devices, Clock.fixed(now, ZoneOffset.UTC)) { zone }
 
     /** Creates the ViewModel and lets the pre-fill complete. */
-    private fun createViewModel(handle: SavedStateHandle = savedStateHandle) =
-        newViewModel(handle).also { dispatcher.scheduler.advanceUntilIdle() }
+    private fun createViewModel(handle: SavedStateHandle = savedStateHandle, id: Long? = null) =
+        newViewModel(handle, id).also { dispatcher.scheduler.advanceUntilIdle() }
+
+    /** Stores [latest] as the newest reading and opens it for editing. */
+    private fun editLatest(handle: SavedStateHandle = SavedStateHandle()): ReadingEditorViewModel {
+        repository.latest = latest
+        repository.stored.value = mapOf(latest.id to latest)
+        return createViewModel(handle, latest.id)
+    }
 
     @After
     fun tearDown() = Dispatchers.resetMain()
@@ -573,5 +588,141 @@ class ReadingEditorViewModelTest {
         dispatcher.scheduler.advanceUntilIdle()
 
         assertNull(state.device)
+    }
+
+    @Test
+    fun `a new reading is not in edit mode`() {
+        assertFalse(state.isEditing)
+    }
+
+    @Test
+    fun `editing loads all fields of the reading, also a device no longer listed`() {
+        devices.names.value = listOf("Omron")
+        viewModel = editLatest()
+
+        assertTrue(state.isEditing)
+        assertFalse(state.isLoading)
+        assertEquals(mapOf(ValueField.SYSTOLIC to "142", ValueField.DIASTOLIC to "91", ValueField.PULSE to "58"), state.values)
+        assertEquals(LocalDateTime.of(2026, 11, 13, 22, 0), state.measuredAt)
+        assertEquals(MeasurementSite.LEFT_WRIST, state.site)
+        assertEquals(BodyPosition.STANDING, state.position)
+        assertEquals("Cuff", state.device)
+        assertEquals(listOf("Cuff", "Omron"), state.deviceOptions)
+        assertEquals(mapOf(SleepField.HOURS to "7", SleepField.MINUTES to ""), state.sleep)
+        assertEquals("after coffee", state.comment)
+        assertTrue(state.canSave)
+    }
+
+    @Test
+    fun `editing loads the reading, not the latest one`() {
+        val older = latest.copy(id = 3, systolic = 110, site = null, device = null, sleep = 30.minutes, comment = null)
+        repository.latest = latest
+        repository.stored.value = mapOf(latest.id to latest, older.id to older)
+
+        viewModel = createViewModel(SavedStateHandle(), older.id)
+
+        assertEquals("110", state.values[ValueField.SYSTOLIC])
+        assertNull(state.site)
+        assertNull(state.device)
+        assertEquals(mapOf(SleepField.HOURS to "", SleepField.MINUTES to "30"), state.sleep)
+        assertEquals("", state.comment)
+    }
+
+    @Test
+    fun `save overwrites the edited reading under its id`() = runTest {
+        viewModel = editLatest()
+        viewModel.onValueChange(ValueField.SYSTOLIC, "128")
+        viewModel.onCommentChange("")
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        val expected = latest.copy(systolic = 128, comment = null)
+        assertEquals(listOf(expected), repository.saved)
+        assertEquals(mapOf(latest.id to expected), repository.stored.value)
+        assertTrue(state.isSaved)
+        assertFalse(state.isGone)
+    }
+
+    @Test
+    fun `an untouched edited reading keeps its instant, also in the DST overlap`() = runTest {
+        // 02:30 CET, the second 02:30 of the night the clocks go back; opened while summer time was on.
+        val reading = latest.copy(measuredAt = Instant.parse("2026-10-25T01:30:00Z"))
+        now = Instant.parse("2026-10-24T12:00:00Z")
+        repository.stored.value = mapOf(reading.id to reading)
+        viewModel = createViewModel(SavedStateHandle(), reading.id)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(reading, repository.saved.single())
+    }
+
+    @Test
+    fun `editing validates like a new reading`() {
+        viewModel = editLatest()
+
+        viewModel.onValueChange(ValueField.DIASTOLIC, "301")
+        assertFalse(state.canSave)
+
+        viewModel.onValueChange(ValueField.DIASTOLIC, "90")
+        viewModel.onSleepChange(SleepField.HOURS, "25")
+        assertFalse(state.canSave)
+    }
+
+    @Test
+    fun `edits survive process death without reloading the reading`() = runTest {
+        val handle = SavedStateHandle()
+        viewModel = editLatest(handle)
+        viewModel.onValueChange(ValueField.PULSE, "66")
+        viewModel.onCommentChange("")
+        repository.stored.value = mapOf(latest.id to latest.copy(pulse = 99, comment = "changed"))
+
+        viewModel = createViewModel(handle, latest.id)
+        assertTrue(state.isEditing)
+        assertEquals("66", state.values[ValueField.PULSE])
+        assertEquals("", state.comment)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertEquals(latest.copy(pulse = 66, comment = null), repository.saved.single())
+    }
+
+    @Test
+    fun `a reading deleted before loading closes the editor`() {
+        viewModel = createViewModel(SavedStateHandle(), 42)
+
+        assertTrue(state.isGone)
+        assertFalse(state.canSave)
+    }
+
+    @Test
+    fun `a reading deleted while editing closes the editor without saving`() = runTest {
+        viewModel = editLatest()
+        viewModel.onValueChange(ValueField.SYSTOLIC, "128")
+
+        repository.delete(latest.id)
+        advanceUntilIdle()
+        assertTrue(state.isGone)
+
+        viewModel.save()
+        advanceUntilIdle()
+
+        assertTrue(repository.saved.isEmpty())
+        assertTrue(repository.stored.value.isEmpty())
+    }
+
+    @Test
+    fun `a deletion just before saving does not revive the reading`() = runTest {
+        viewModel = editLatest()
+
+        viewModel.save()
+        repository.delete(latest.id)
+        advanceUntilIdle()
+
+        assertTrue(repository.saved.isEmpty())
+        assertTrue(state.isGone)
+        assertFalse(state.isSaved)
     }
 }

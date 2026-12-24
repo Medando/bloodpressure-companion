@@ -58,16 +58,21 @@ fun BloodPressureApp() {
                 entryProvider<NavKey> {
                     entry<ReadingsRoute> {
                         ReadingsScreen(
-                            onAddReading = { navigation.navigate(ReadingEditorRoute) },
+                            onAddReading = { navigation.navigate(ReadingEditorRoute()) },
                             onOpenReading = { navigation.navigate(ReadingDetailRoute(it)) },
                         )
                     }
                     entry<ReadingDetailRoute> { route ->
-                        ReadingDetailScreen(id = route.id, onDone = { navigation.back(from = route) })
+                        ReadingDetailScreen(
+                            id = route.id,
+                            onEdit = { navigation.navigate(ReadingEditorRoute(route.id)) },
+                            onDone = { navigation.back(from = route) },
+                        )
                     }
-                    entry<ReadingEditorRoute> {
+                    entry<ReadingEditorRoute> { route ->
                         ReadingEditorScreen(
-                            onDone = { navigation.back(from = ReadingEditorRoute) },
+                            id = route.id,
+                            onDone = { navigation.back(from = route) },
                             onManageDevices = { navigation.navigate(DevicesRoute) },
                         )
                     }
