@@ -20,6 +20,8 @@
     <string name="action_delete_reading">Messwert löschen</string>
     <string name="reading_delete_title">Messwert löschen?</string>
     <string name="reading_delete_text">Dieser Messwert wird endgültig gelöscht.</string>
+    <string name="reading_deleted">Messwert gelöscht</string>
+    <string name="action_undo">Rückgängig</string>
     <string name="category_name_low">Niedrig</string>
     <string name="category_name_optimal">Optimal</string>
     <string name="category_name_non_elevated">Nicht erhöht</string>

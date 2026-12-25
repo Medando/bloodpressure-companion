@@ -4,9 +4,14 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -14,6 +19,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.Category
@@ -39,6 +47,9 @@ class ReadingsContentTest {
 
     private var addClicks = 0
     private val opened = mutableListOf<Long>()
+    private val deleted = mutableListOf<Long>()
+    private var undos = 0
+    private var undoDismissals = 0
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
     private fun color(@ColorRes id: Int) = Color(compose.activity.getColor(id))
@@ -82,7 +93,46 @@ class ReadingsContentTest {
     private fun setContent(uiState: ReadingsUiState) {
         compose.setContent {
             MaterialTheme {
-                ReadingsContent(uiState = uiState, onAddReading = { addClicks++ }, onOpenReading = { opened += it })
+                ReadingsContent(
+                    uiState = uiState,
+                    onAddReading = { addClicks++ },
+                    onOpenReading = { opened += it },
+                    onDeleteReading = { deleted += it.id },
+                    onUndoDelete = { undos++ },
+                    onUndoDismissed = { undoDismissals++ },
+                )
+            }
+        }
+    }
+
+    /** Deletion and undo change the state as the ViewModel would. */
+    private fun setStatefulContent() {
+        compose.setContent {
+            var uiState by remember { mutableStateOf(loaded) }
+            MaterialTheme {
+                ReadingsContent(
+                    uiState = uiState,
+                    onAddReading = {},
+                    onOpenReading = {},
+                    onDeleteReading = { reading ->
+                        deleted += reading.id
+                        uiState = ReadingsUiState(
+                            months = loaded.months
+                                .map { group -> group.copy(readings = group.readings.filter { it.reading.id != reading.id }) }
+                                .filter { it.readings.isNotEmpty() },
+                            isLoaded = true,
+                            undoableId = reading.id,
+                        )
+                    },
+                    onUndoDelete = {
+                        undos++
+                        uiState = loaded
+                    },
+                    onUndoDismissed = {
+                        undoDismissals++
+                        uiState = uiState.copy(undoableId = null)
+                    },
+                )
             }
         }
     }
@@ -160,6 +210,52 @@ class ReadingsContentTest {
         val novemberRow = compose.onNodeWithText(dateTime(november)).top
         val octoberRow = compose.onNodeWithText(dateTime(october)).top
         assertTrue(label.top >= novemberRow && label.top < octoberRow)
+    }
+
+    @Test
+    fun swipingRightDeletesAndUndoRestoresTheRowWithItsMonth() {
+        setStatefulContent()
+        val octoberHeader = monthFormatter(locale)(YearMonth.of(2026, 10))
+
+        compose.onNodeWithText(dateTime(october)).performTouchInput { swipeRight(endX = right * 3) }
+        compose.waitForIdle()
+
+        assertEquals(listOf(1L), deleted)
+        compose.onNodeWithText(dateTime(october)).assertDoesNotExist()
+        compose.onNodeWithText(octoberHeader).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.reading_deleted)).assertExists()
+
+        compose.onNodeWithText(string(R.string.action_undo)).performClick()
+        compose.waitForIdle()
+
+        assertEquals(1, undos)
+        compose.onNodeWithText(dateTime(october)).assertIsDisplayed()
+        compose.onNodeWithText(octoberHeader).assertExists()
+        compose.onNodeWithText(string(R.string.reading_deleted)).assertDoesNotExist()
+    }
+
+    @Test
+    fun swipingLeftDoesNotDelete() {
+        setContent(loaded)
+
+        compose.onNodeWithText(dateTime(october)).performTouchInput { swipeLeft(startX = right, endX = left - right * 2) }
+        compose.waitForIdle()
+
+        assertEquals(emptyList<Long>(), deleted)
+    }
+
+    @Test
+    fun undoExpiresWithTheSnackbar() {
+        setStatefulContent()
+        compose.onNodeWithText(dateTime(october)).performTouchInput { swipeRight(endX = right * 3) }
+        compose.onNodeWithText(string(R.string.reading_deleted)).assertExists()
+
+        compose.mainClock.advanceTimeBy(15_000)
+        compose.waitForIdle()
+
+        assertEquals(0, undos)
+        assertEquals(1, undoDismissals)
+        compose.onNodeWithText(string(R.string.reading_deleted)).assertDoesNotExist()
     }
 
     private val SemanticsNodeInteraction.top get() = getBoundsInRoot().top

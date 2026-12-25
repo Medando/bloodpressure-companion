@@ -27,12 +27,22 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxDefaults
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +60,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.Category
+import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
 import java.time.LocalDateTime
@@ -66,7 +77,14 @@ fun ReadingsScreen(
     viewModel: ReadingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    ReadingsContent(uiState = uiState, onAddReading = onAddReading, onOpenReading = onOpenReading)
+    ReadingsContent(
+        uiState = uiState,
+        onAddReading = onAddReading,
+        onOpenReading = onOpenReading,
+        onDeleteReading = viewModel::delete,
+        onUndoDelete = viewModel::undo,
+        onUndoDismissed = viewModel::dismissUndo,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,11 +93,28 @@ fun ReadingsContent(
     uiState: ReadingsUiState,
     onAddReading: () -> Unit,
     onOpenReading: (Long) -> Unit,
+    onDeleteReading: (Reading) -> Unit,
+    onUndoDelete: (Long) -> Unit,
+    onUndoDismissed: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val deletedMessage = stringResource(R.string.reading_deleted)
+    val undoLabel = stringResource(R.string.action_undo)
+    val currentOnUndoDelete by rememberUpdatedState(onUndoDelete)
+    val currentOnUndoDismissed by rememberUpdatedState(onUndoDismissed)
+    // Restarts per deletion; leaving the screen or a newer deletion cancels it without a result.
+    LaunchedEffect(uiState.undoableId) {
+        val id = uiState.undoableId ?: return@LaunchedEffect
+        when (snackbarHostState.showSnackbar(deletedMessage, undoLabel, duration = SnackbarDuration.Long)) {
+            SnackbarResult.ActionPerformed -> currentOnUndoDelete(id)
+            SnackbarResult.Dismissed -> currentOnUndoDismissed(id)
+        }
+    }
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.nav_readings)) }, scrollBehavior = scrollBehavior)
         },
@@ -97,7 +132,7 @@ fun ReadingsContent(
         if (uiState.months.isEmpty()) {
             EmptyState(contentModifier)
         } else {
-            ReadingList(uiState.months, onOpenReading, contentModifier)
+            ReadingList(uiState.months, onOpenReading, onDeleteReading, contentModifier)
         }
     }
 }
@@ -125,7 +160,12 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ReadingList(months: List<MonthGroup>, onOpenReading: (Long) -> Unit, modifier: Modifier = Modifier) {
+private fun ReadingList(
+    months: List<MonthGroup>,
+    onOpenReading: (Long) -> Unit,
+    onDeleteReading: (Reading) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val locale = LocalConfiguration.current.locales[0]
     val is24Hour = rememberIs24HourFormat()
     val monthFormat = remember(locale) { monthFormatter(locale) }
@@ -143,18 +183,50 @@ private fun ReadingList(months: List<MonthGroup>, onOpenReading: (Long) -> Unit,
                     MonthHeader(monthFormat(group.month))
                 }
                 items(group.readings, key = { it.reading.id }, contentType = { "reading" }) { item ->
-                    ReadingRow(
-                        item = item,
-                        dateTime = stringResource(
-                            R.string.readings_date_time,
-                            dateFormat(item.measuredAt),
-                            timeFormat(item.measuredAt.toLocalTime()),
-                        ),
-                        onClick = { onOpenReading(item.reading.id) },
-                    )
+                    SwipeToDelete(onDelete = { onDeleteReading(item.reading) }) {
+                        ReadingRow(
+                            item = item,
+                            dateTime = stringResource(
+                                R.string.readings_date_time,
+                                dateFormat(item.measuredAt),
+                                timeFormat(item.measuredAt.toLocalTime()),
+                            ),
+                            onClick = { onOpenReading(item.reading.id) },
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/** Swiping towards the end (right, unless RTL) deletes. */
+@Composable
+private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    // Not saveable: the lazy list would restore a dismissed state when an undo brings the row back under its key.
+    val positionalThreshold = SwipeToDismissBoxDefaults.positionalThreshold
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold) }
+    SwipeToDismissBox(
+        state = state,
+        backgroundContent = {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 24.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_delete),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                )
+            }
+        },
+        enableDismissFromEndToStart = false,
+        onDismiss = { onDelete() },
+    ) {
+        Box(Modifier.background(MaterialTheme.colorScheme.background)) { content() }
     }
 }
 

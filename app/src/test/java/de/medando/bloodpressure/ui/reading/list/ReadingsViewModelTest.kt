@@ -1,12 +1,16 @@
 package de.medando.bloodpressure.ui.reading.list
 
+import androidx.lifecycle.SavedStateHandle
+import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.Category
 import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -22,13 +26,19 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.minutes
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ReadingsViewModelTest {
@@ -40,8 +50,20 @@ class ReadingsViewModelTest {
         override fun observeLatest(): Flow<Reading?> = emptyFlow()
         override fun observe(id: Long): Flow<Reading?> = emptyFlow()
         override suspend fun get(id: Long): Reading? = null
-        override suspend fun save(reading: Reading): Long = reading.id
-        override suspend fun delete(id: Long) = Unit
+        /** Saves and deletions in the order they finished. */
+        val writes = mutableListOf<Pair<String, Reading?>>()
+        /** Completed by a test to hold deletions back. */
+        var deletionDone: CompletableDeferred<Unit>? = null
+
+        override suspend fun save(reading: Reading): Long {
+            writes += "save" to reading
+            return reading.id
+        }
+
+        override suspend fun delete(id: Long) {
+            deletionDone?.await()
+            writes += "delete $id" to null
+        }
     }
 
     private class FakeSettingsRepository : SettingsRepository {
@@ -52,6 +74,7 @@ class ReadingsViewModelTest {
     private val readings = FakeReadingRepository()
     private val settings = FakeSettingsRepository()
     private val zone: ZoneId = ZoneId.of("Europe/Berlin")
+    private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: ReadingsViewModel
 
     private fun reading(id: Long, measuredAt: String, systolic: Int = 118, diastolic: Int = 68) =
@@ -61,11 +84,14 @@ class ReadingsViewModelTest {
     fun setUp() {
         val dispatcher = UnconfinedTestDispatcher()
         Dispatchers.setMain(dispatcher)
-        viewModel = ReadingsViewModel(readings, settings, { zone }, dispatcher)
+        viewModel = newViewModel(savedStateHandle)
     }
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    private fun newViewModel(handle: SavedStateHandle) =
+        ReadingsViewModel(handle, readings, settings, { zone }, Dispatchers.Main)
 
     private val state get() = viewModel.uiState.value
 
@@ -148,6 +174,109 @@ class ReadingsViewModelTest {
         settings.update { it.copy(targetRange = TargetRange(135, 85)) }
 
         assertEquals(listOf(true, false), aboveTarget())
+    }
+
+    private val detailed = reading(7, "2026-11-14T07:30:00Z").copy(
+        site = MeasurementSite.LEFT_WRIST,
+        position = BodyPosition.LYING,
+        device = "Cuff",
+        sleep = 450.minutes,
+        comment = "after coffee",
+    )
+
+    @Test
+    fun `deleting offers to undo`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = listOf(reading(1, "2026-11-14T07:30:00Z"))
+
+        viewModel.delete(reading(1, "2026-11-14T07:30:00Z"))
+
+        assertEquals(listOf("delete 1"), readings.writes.map { it.first })
+        assertEquals(1L, state.undoableId)
+    }
+
+    @Test
+    fun `undo restores every field under the same id`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+        viewModel.delete(detailed)
+
+        viewModel.undo(7)
+
+        assertEquals(listOf("delete 7" to null, "save" to detailed), readings.writes)
+        assertNull(state.undoableId)
+    }
+
+    @Test
+    fun `undo waits for the deletion`() = runTest {
+        readings.deletionDone = CompletableDeferred()
+        viewModel.delete(reading(1, "2026-11-14T07:30:00Z"))
+        viewModel.undo(1)
+        assertEquals(emptyList<String>(), readings.writes.map { it.first })
+
+        readings.deletionDone?.complete(Unit)
+
+        assertEquals(listOf("delete 1", "save"), readings.writes.map { it.first })
+    }
+
+    @Test
+    fun `nothing to undo once dismissed`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+        viewModel.delete(reading(1, "2026-11-14T07:30:00Z"))
+
+        viewModel.dismissUndo(1)
+        viewModel.undo(1)
+
+        assertNull(state.undoableId)
+        assertEquals(listOf("delete 1"), readings.writes.map { it.first })
+    }
+
+    @Test
+    fun `only the latest deletion can be undone`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+        viewModel.delete(reading(1, "2026-11-14T07:30:00Z"))
+        viewModel.delete(reading(2, "2026-11-15T07:30:00Z"))
+
+        assertEquals(2L, state.undoableId)
+        viewModel.undo(2)
+
+        assertEquals(listOf(2L), readings.writes.mapNotNull { it.second?.id })
+    }
+
+    @Test
+    fun `a stale undo or dismissal leaves the latest deletion alone`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+        viewModel.delete(reading(1, "2026-11-14T07:30:00Z"))
+        viewModel.delete(reading(2, "2026-11-15T07:30:00Z"))
+
+        viewModel.dismissUndo(1)
+        viewModel.undo(1)
+
+        assertEquals(2L, state.undoableId)
+        assertEquals(listOf("delete 1", "delete 2"), readings.writes.map { it.first })
+    }
+
+    @Test
+    fun `undo survives process death`() = runTest {
+        viewModel.delete(detailed)
+
+        // Serialized as a Bundle would on process death.
+        val restored = SavedStateHandle(savedStateHandle.keys().associateWith { serializedCopy(savedStateHandle.get<Any>(it)) })
+        viewModel = newViewModel(restored)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+        assertEquals(7L, state.undoableId)
+        viewModel.undo(7)
+
+        assertEquals(detailed, readings.writes.last().second)
+    }
+
+    private fun serializedCopy(value: Any?): Any? {
+        val bytes = ByteArrayOutputStream().also { ObjectOutputStream(it).use { out -> out.writeObject(value) } }.toByteArray()
+        return ObjectInputStream(ByteArrayInputStream(bytes)).use { it.readObject() }
     }
 
     private fun aboveTarget() = state.months.flatMap { it.readings }.map { it.isAboveTarget }
