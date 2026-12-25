@@ -1,6 +1,8 @@
 package de.medando.bloodpressure.ui
 
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -9,6 +11,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
@@ -48,7 +51,7 @@ fun BloodPressureApp() {
                     selected = destination == navigation.topLevel,
                     onClick = { navigation.select(destination) },
                     icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-                    label = { Text(stringResource(destination.label)) },
+                    label = { NavigationLabel(stringResource(destination.label)) },
                 )
             }
         },
@@ -86,4 +89,19 @@ fun BloodPressureApp() {
             onBack = navigation::back,
         )
     }
+}
+
+/**
+ * One line, shrunk to fit at large font scales instead of breaking inside a word.
+ * At most halved, so at font scale 2.0 never smaller than at 1.0; ellipsized beyond that.
+ */
+@Composable
+internal fun NavigationLabel(text: String) {
+    val fontSize = LocalTextStyle.current.fontSize
+    Text(
+        text = text,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        autoSize = TextAutoSize.StepBased(minFontSize = fontSize / 2, maxFontSize = fontSize),
+    )
 }
