@@ -1,5 +1,6 @@
 package de.medando.bloodpressure.ui.settings
 
+import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +17,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -36,7 +38,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Tests the stateless screen. Strings come from resources and the platform, so the device language doesn't matter. */
@@ -50,6 +55,8 @@ class SettingsContentTest {
     private val timeEvents = mutableListOf<Pair<TimeOfDay, LocalTime>>()
     private val guidelineEvents = mutableListOf<Guideline>()
     private val targetEvents = mutableListOf<TargetRange?>()
+    private val nameEvents = mutableListOf<String>()
+    private val dateOfBirthEvents = mutableListOf<LocalDate?>()
     private var manageDevicesClicks = 0
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
@@ -81,6 +88,8 @@ class SettingsContentTest {
                     onTimeOfDayStartChange = { timeOfDay, start -> timeEvents += timeOfDay to start },
                     onGuidelineChange = { guidelineEvents += it },
                     onTargetRangeChange = { targetEvents += it },
+                    onNameChange = { nameEvents += it },
+                    onDateOfBirthChange = { dateOfBirthEvents += it },
                     onManageDevices = { manageDevicesClicks++ },
                 )
             }
@@ -333,6 +342,123 @@ class SettingsContentTest {
         compose.onNode(isDialog()).assertDoesNotExist()
     }
 
+    @Test
+    fun showsPersonalDataNotSet() {
+        setContent(firstDayOfWeek = null)
+
+        compose.onNodeWithText(string(R.string.settings_personal_data)).performScrollTo()
+        compose.onNodeWithText(string(R.string.settings_personal_data_text)).assertExists()
+        compose.onNodeWithText(string(R.string.settings_name)).assertExists()
+        compose.onNodeWithText(string(R.string.settings_date_of_birth)).assertExists()
+        assertEquals(2, compose.onAllNodesWithText(string(R.string.settings_not_set)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun showsStoredPersonalData() {
+        setContent(SettingsUiState(Settings(name = "Ada Lovelace", dateOfBirth = BIRTHDAY), isLoaded = true))
+
+        compose.onNodeWithText("Ada Lovelace").performScrollTo().assertExists()
+        compose.onNodeWithText(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(BIRTHDAY))
+            .performScrollTo().assertExists()
+        compose.onNodeWithText(string(R.string.settings_not_set)).assertDoesNotExist()
+    }
+
+    @Test
+    fun nameDialogForwardsEnteredName() {
+        setContent(firstDayOfWeek = null)
+
+        openName()
+        inDialog(string(R.string.action_remove)).assertDoesNotExist()
+        textFields()[0].performTextReplacement(" Ada ")
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf(" Ada "), nameEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun nameDialogLimitsLength() {
+        setContent(firstDayOfWeek = null)
+
+        openName()
+        textFields()[0].performTextReplacement("a".repeat(SettingsViewModel.MAX_NAME_LENGTH + 1))
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("a".repeat(SettingsViewModel.MAX_NAME_LENGTH)), nameEvents)
+    }
+
+    @Test
+    fun unchangedNameForwardsNothing() {
+        setContent(SettingsUiState(Settings(name = "Ada"), isLoaded = true))
+
+        compose.onNodeWithText("Ada").performScrollTo().performClick()
+        textFields()[0].performTextReplacement("Ada ")
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(emptyList<String>(), nameEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun removeClearsName() {
+        setContent(SettingsUiState(Settings(name = "Ada"), isLoaded = true))
+
+        openName()
+        inDialog(string(R.string.action_remove)).performClick()
+
+        assertEquals(listOf(""), nameEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun dateOfBirthDialogForwardsTypedDate() {
+        setContent(firstDayOfWeek = null)
+
+        openDateOfBirth()
+        inDialog(string(R.string.action_remove)).assertDoesNotExist()
+        inDialog(string(R.string.action_ok)).assertIsNotEnabled()
+        textFields()[0].performTextReplacement(dateInput(BIRTHDAY))
+        inDialog(string(R.string.action_ok)).assertIsEnabled().performClick()
+
+        assertEquals(listOf<LocalDate?>(BIRTHDAY), dateOfBirthEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun dateOfBirthDialogRejectsFutureDate() {
+        setContent(firstDayOfWeek = null)
+
+        openDateOfBirth()
+        textFields()[0].performTextReplacement(dateInput(LocalDate.now().plusDays(1)))
+
+        inDialog(string(R.string.action_ok)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun unchangedDateOfBirthForwardsNothingAndRemoveClearsIt() {
+        setContent(SettingsUiState(Settings(dateOfBirth = BIRTHDAY), isLoaded = true))
+
+        openDateOfBirth()
+        inDialog(string(R.string.action_ok)).performClick()
+        assertEquals(emptyList<LocalDate?>(), dateOfBirthEvents)
+
+        openDateOfBirth()
+        inDialog(string(R.string.action_remove)).performClick()
+        assertEquals(listOf<LocalDate?>(null), dateOfBirthEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    private fun openName() =
+        compose.onNodeWithText(string(R.string.settings_name)).performScrollTo().performClick()
+
+    private fun openDateOfBirth() =
+        compose.onNodeWithText(string(R.string.settings_date_of_birth)).performScrollTo().performClick()
+
+    /** The digits the picker's text input expects, in the locale's order. */
+    private fun dateInput(date: LocalDate) =
+        DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "yyyyMMdd"), locale).format(date)
+            .filter(Char::isDigit)
+
     private fun openTargetRange() =
         compose.onNodeWithText(string(R.string.settings_target_range)).performScrollTo().performClick()
 
@@ -343,4 +469,8 @@ class SettingsContentTest {
     private fun textFields() = compose.onAllNodes(hasSetTextAction() and hasAnyAncestor(isDialog()))
     private fun hourField() = textFields()[0]
     private fun minuteField() = textFields()[1]
+
+    private companion object {
+        val BIRTHDAY: LocalDate = LocalDate.of(1960, 2, 29)
+    }
 }

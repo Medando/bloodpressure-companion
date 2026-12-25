@@ -16,12 +16,16 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -29,8 +33,10 @@ import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +44,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -47,8 +55,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,10 +74,15 @@ import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.TimePickerModeToggle
+import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
+import de.medando.bloodpressure.ui.toPickerMillis
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.time.format.TextStyle
 import java.util.Locale
 
@@ -74,6 +90,9 @@ import java.util.Locale
 private val FIRST_DAY_OPTIONS = listOf(null, DayOfWeek.MONDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
 
 private const val MAX_LIMIT_DIGITS = 3
+
+/** The date picker's default first year. The repository drops a stored date of birth before it. */
+private const val MIN_BIRTH_YEAR = 1900
 
 /** Stateful entry point: wires the ViewModel to [SettingsContent]. */
 @Composable
@@ -85,6 +104,8 @@ fun SettingsScreen(onManageDevices: () -> Unit, viewModel: SettingsViewModel = h
         onTimeOfDayStartChange = viewModel::onTimeOfDayStartChange,
         onGuidelineChange = viewModel::onGuidelineChange,
         onTargetRangeChange = viewModel::onTargetRangeChange,
+        onNameChange = viewModel::onNameChange,
+        onDateOfBirthChange = viewModel::onDateOfBirthChange,
         onManageDevices = onManageDevices,
     )
 }
@@ -98,6 +119,8 @@ fun SettingsContent(
     onTimeOfDayStartChange: (TimeOfDay, LocalTime) -> Unit,
     onGuidelineChange: (Guideline) -> Unit,
     onTargetRangeChange: (TargetRange?) -> Unit,
+    onNameChange: (String) -> Unit,
+    onDateOfBirthChange: (LocalDate?) -> Unit,
     onManageDevices: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,6 +146,15 @@ fun SettingsContent(
             SectionHeader(stringResource(R.string.settings_classification))
             GuidelinePreference(uiState.settings.guideline, onGuidelineChange)
             TargetRangePreference(uiState.settings, onTargetRangeChange)
+            SectionHeader(stringResource(R.string.settings_personal_data))
+            Text(
+                text = stringResource(R.string.settings_personal_data_text),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            NamePreference(uiState.settings.name, onNameChange)
+            DateOfBirthPreference(uiState.settings.dateOfBirth, onDateOfBirthChange)
         }
     }
 }
@@ -316,6 +348,152 @@ private fun LimitInput(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = imeAction),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
     )
+}
+
+@Composable
+private fun NamePreference(name: String?, onChange: (String) -> Unit) {
+    val title = stringResource(R.string.settings_name)
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    PreferenceRow(title = title, value = name ?: stringResource(R.string.settings_not_set), onClick = { showDialog = true })
+
+    if (showDialog) {
+        NameDialog(
+            name = name,
+            onConfirm = {
+                showDialog = false
+                // Unchanged, so nothing is written.
+                if (it.trim() != name.orEmpty()) onChange(it)
+            },
+            onRemove = {
+                showDialog = false
+                onChange("")
+            },
+            onDismiss = { showDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun NameDialog(name: String?, onConfirm: (String) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    val initial = name.orEmpty()
+    var text by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(initial, TextRange(initial.length)))
+    }
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_name)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it.copy(text = it.text.take(SettingsViewModel.MAX_NAME_LENGTH)) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focusRequester),
+                label = { Text(stringResource(R.string.settings_name)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(onDone = { onConfirm(text.text) }),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text.text) }) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = {
+            if (name != null) {
+                TextButton(onClick = onRemove) { Text(stringResource(R.string.action_remove)) }
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
+}
+
+@Composable
+private fun DateOfBirthPreference(date: LocalDate?, onChange: (LocalDate?) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    var showDialog by rememberSaveable { mutableStateOf(false) }
+
+    PreferenceRow(
+        title = stringResource(R.string.settings_date_of_birth),
+        value = date?.format(formatter) ?: stringResource(R.string.settings_not_set),
+        onClick = { showDialog = true },
+    )
+
+    if (showDialog) {
+        DateOfBirthDialog(
+            date = date,
+            onConfirm = {
+                showDialog = false
+                if (it != date) onChange(it)
+            },
+            onRemove = {
+                showDialog = false
+                onChange(null)
+            },
+            onDismiss = { showDialog = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateOfBirthDialog(
+    date: LocalDate?,
+    onConfirm: (LocalDate) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val today = remember { LocalDate.now() }
+    val selectableDates = remember {
+        val todayMillis = today.toPickerMillis()
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= todayMillis
+            override fun isSelectableYear(year: Int) = year <= today.year
+        }
+    }
+    val state = rememberDatePickerState(
+        initialSelectedDateMillis = date?.toPickerMillis(),
+        // Includes a stored year after today (e.g. from a backup or a clock change), which the picker requires.
+        yearRange = MIN_BIRTH_YEAR..maxOf(today.year, date?.year ?: today.year),
+        // Typing is quicker than paging back decades.
+        initialDisplayMode = DisplayMode.Input,
+        selectableDates = selectableDates,
+    )
+
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(
+                onClick = { state.selectedDateMillis?.let { onConfirm(pickerMillisToDate(it)) } },
+                // Null while the text input is empty, incomplete or not allowed.
+                enabled = state.selectedDateMillis != null,
+            ) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = {
+            if (date != null) {
+                TextButton(onClick = onRemove) { Text(stringResource(R.string.action_remove)) }
+            }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    ) {
+        DatePicker(
+            state = state,
+            title = {
+                Text(
+                    stringResource(R.string.settings_date_of_birth),
+                    // As the picker's default title.
+                    Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp),
+                )
+            },
+        )
+    }
 }
 
 @Composable

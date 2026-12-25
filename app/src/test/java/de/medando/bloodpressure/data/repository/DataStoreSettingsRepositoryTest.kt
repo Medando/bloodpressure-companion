@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
@@ -119,6 +120,16 @@ class DataStoreSettingsRepositoryTest {
     }
 
     @Test
+    fun `resetting a setting to its default removes its key`() = scope.runTest {
+        repository.update { custom }
+        repository.update { it.copy(guideline = Guideline.ESC_2024, timesOfDay = it.timesOfDay.copy(morning = LocalTime.of(5, 0))) }
+
+        val keys = storedKeys()
+        assertTrue(keys.none { it in setOf("guideline", "time_of_day_morning") })
+        assertTrue(keys.containsAll(listOf("time_of_day_afternoon", "name")))
+    }
+
+    @Test
     fun `accepted disclaimer is persisted`() = scope.runTest {
         repository.update { it.copy(disclaimerAccepted = true) }
 
@@ -135,6 +146,28 @@ class DataStoreSettingsRepositoryTest {
         }
 
         assertEquals(Settings(), repository.settings.first())
+    }
+
+    @Test
+    fun `out-of-range stored date of birth falls back to none`() = scope.runTest {
+        listOf(
+            Long.MAX_VALUE,
+            Long.MIN_VALUE,
+            LocalDate.MIN.toEpochDay(),
+            LocalDate.MAX.toEpochDay(),
+            LocalDate.of(1899, 12, 31).toEpochDay(),
+            LocalDate.of(10000, 1, 1).toEpochDay(),
+        ).forEach { day ->
+            dataStore.edit { it[longPreferencesKey("date_of_birth_epoch_day")] = day }
+
+            assertNull("$day", repository.settings.first().dateOfBirth)
+        }
+
+        listOf(LocalDate.of(1900, 1, 1), LocalDate.of(9999, 12, 31)).forEach { date ->
+            dataStore.edit { it[longPreferencesKey("date_of_birth_epoch_day")] = date.toEpochDay() }
+
+            assertEquals(date, repository.settings.first().dateOfBirth)
+        }
     }
 
     @Test

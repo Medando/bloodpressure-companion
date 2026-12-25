@@ -129,6 +129,12 @@
     <string name="settings_target_range_text">Messwerte mit höherem systolischem oder diastolischem Wert werden hervorgehoben.</string>
     <string name="error_diastolic_below_systolic">Wert unter dem systolischen eingeben</string>
     <string name="action_use_guideline_default">Standard der Leitlinie (%1$d/%2$d)</string>
+    <string name="settings_personal_data">Persönliche Daten</string>
+    <string name="settings_personal_data_text">Werden nur in der Kopfzeile von PDF-Berichten verwendet und wie Ihre Messwerte auf diesem Gerät gespeichert.</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_date_of_birth">Geburtsdatum</string>
+    <string name="settings_not_set">Nicht festgelegt</string>
+    <string name="action_remove">Entfernen</string>
     <string name="readings_above_target">Über Zielbereich</string>
     <string name="action_full_screen">Vollbild</string>
     <string name="action_close">Schließen</string>

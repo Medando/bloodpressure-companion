@@ -78,13 +78,13 @@ import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.ui.TimePickerModeToggle
+import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.reading.label
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
-import java.time.Instant
+import de.medando.bloodpressure.ui.toPickerMillis
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -320,15 +320,14 @@ private fun DateField(date: LocalDate, onDateChange: (LocalDate) -> Unit, modifi
         modifier = modifier,
     )
     if (!showPicker) return
-    // The picker works with UTC midnight of the selected day.
-    val state = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
+    val state = rememberDatePickerState(initialSelectedDateMillis = date.toPickerMillis())
     DatePickerDialog(
         onDismissRequest = { showPicker = false },
         confirmButton = {
             TextButton(
                 onClick = {
                     showPicker = false
-                    state.selectedDateMillis?.let { onDateChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    state.selectedDateMillis?.let { onDateChange(pickerMillisToDate(it)) }
                 },
                 // Null while the text input is empty or incomplete.
                 enabled = state.selectedDateMillis != null,

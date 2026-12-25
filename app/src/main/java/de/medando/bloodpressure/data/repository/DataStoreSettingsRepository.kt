@@ -39,6 +39,8 @@ class DataStoreSettingsRepository @Inject constructor(
     private companion object {
         val DEFAULTS = Settings()
         const val MINUTES_PER_DAY = 24 * 60
+        /** From the date picker's first year to the last year its text input can show. */
+        val DATE_OF_BIRTH_DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(9999, 12, 31).toEpochDay()
     }
 
     private object Keys {
@@ -78,7 +80,7 @@ class DataStoreSettingsRepository @Inject constructor(
             guideline = enum<Guideline>(Keys.guideline) ?: DEFAULTS.guideline,
             targetRange = if (sys != null && dia != null) TargetRange(sys, dia).takeIf { it.isValid } else null,
             name = this[Keys.name],
-            dateOfBirth = this[Keys.dateOfBirth]?.let(LocalDate::ofEpochDay),
+            dateOfBirth = this[Keys.dateOfBirth]?.takeIf { it in DATE_OF_BIRTH_DAYS }?.let(LocalDate::ofEpochDay),
             disclaimerAccepted = this[Keys.disclaimerAccepted] ?: DEFAULTS.disclaimerAccepted,
             analysis = AnalysisSelection(
                 filter = ReadingFilter(

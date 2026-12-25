@@ -14,9 +14,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Clock
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
 import javax.inject.Inject
+import javax.inject.Provider
 
 data class SettingsUiState(
     val settings: Settings = Settings(),
@@ -27,6 +31,8 @@ data class SettingsUiState(
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
+    private val clock: Clock,
+    private val zone: Provider<ZoneId>,
 ) : ViewModel() {
 
     val uiState: StateFlow<SettingsUiState> = repository.settings
@@ -57,5 +63,20 @@ class SettingsViewModel @Inject constructor(
     fun onTargetRangeChange(range: TargetRange?) {
         if (range?.isValid == false) return
         viewModelScope.launch { repository.update { it.copy(targetRange = range) } }
+    }
+
+    /** Trimmed and cut to [MAX_NAME_LENGTH]; the repository stores a blank one as none. */
+    fun onNameChange(name: String) {
+        viewModelScope.launch { repository.update { it.copy(name = name.trim().take(MAX_NAME_LENGTH)) } }
+    }
+
+    /** `null` clears it. A date after today is ignored. */
+    fun onDateOfBirthChange(date: LocalDate?) {
+        if (date != null && date > LocalDate.ofInstant(clock.instant(), zone.get())) return
+        viewModelScope.launch { repository.update { it.copy(dateOfBirth = date) } }
+    }
+
+    companion object {
+        const val MAX_NAME_LENGTH = 100
     }
 }

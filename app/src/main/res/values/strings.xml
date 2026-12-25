@@ -136,6 +136,12 @@
     <string name="settings_target_range_text">Readings with a higher systolic or diastolic value are highlighted.</string>
     <string name="error_diastolic_below_systolic">Enter a value below systolic</string>
     <string name="action_use_guideline_default">Guideline default (%1$d/%2$d)</string>
+    <string name="settings_personal_data">Personal data</string>
+    <string name="settings_personal_data_text">Only used in the header of PDF reports and stored on this device, like your readings.</string>
+    <string name="settings_name">Name</string>
+    <string name="settings_date_of_birth">Date of birth</string>
+    <string name="settings_not_set">Not set</string>
+    <string name="action_remove">Remove</string>
     <string name="readings_above_target">Above target</string>
     <string name="analysis_selection" translatable="false">%1$s · %2$s</string>
     <string name="action_full_screen">Full screen</string>

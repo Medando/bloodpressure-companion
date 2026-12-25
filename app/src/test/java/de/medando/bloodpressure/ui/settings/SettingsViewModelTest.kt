@@ -21,8 +21,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Clock
 import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -38,7 +43,10 @@ class SettingsViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = SettingsViewModel(repository)
+        // Already 2026-11-29 in Berlin.
+        viewModel = SettingsViewModel(repository, Clock.fixed(Instant.parse("2026-11-28T23:30:00Z"), ZoneOffset.UTC)) {
+            ZoneId.of("Europe/Berlin")
+        }
     }
 
     @After
@@ -115,5 +123,37 @@ class SettingsViewModelTest {
         viewModel.onTargetRangeChange(TargetRange(120, 120))
 
         assertEquals(TargetRange(135, 85), repository.settings.value.targetRange)
+    }
+
+    @Test
+    fun `changing the name stores it trimmed`() = runTest {
+        viewModel.onNameChange("  Ada Lovelace ")
+
+        assertEquals("Ada Lovelace", repository.settings.value.name)
+    }
+
+    @Test
+    fun `a long name is cut to the maximum length`() = runTest {
+        viewModel.onNameChange(" " + "a".repeat(SettingsViewModel.MAX_NAME_LENGTH + 1))
+
+        assertEquals("a".repeat(SettingsViewModel.MAX_NAME_LENGTH), repository.settings.value.name)
+    }
+
+    @Test
+    fun `changing the date of birth stores it, null clears it`() = runTest {
+        viewModel.onDateOfBirthChange(LocalDate.of(1960, 2, 29))
+        assertEquals(LocalDate.of(1960, 2, 29), repository.settings.value.dateOfBirth)
+
+        viewModel.onDateOfBirthChange(null)
+        assertNull(repository.settings.value.dateOfBirth)
+    }
+
+    @Test
+    fun `a date of birth after today is ignored`() = runTest {
+        viewModel.onDateOfBirthChange(LocalDate.of(2026, 11, 29))
+        assertEquals(LocalDate.of(2026, 11, 29), repository.settings.value.dateOfBirth)
+
+        viewModel.onDateOfBirthChange(LocalDate.of(2026, 11, 30))
+        assertEquals(LocalDate.of(2026, 11, 29), repository.settings.value.dateOfBirth)
     }
 }
