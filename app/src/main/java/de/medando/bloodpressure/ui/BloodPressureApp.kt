@@ -12,9 +12,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
-import de.medando.bloodpressure.R
 import de.medando.bloodpressure.ui.analysis.AnalysisScreen
 import de.medando.bloodpressure.ui.device.DevicesScreen
+import de.medando.bloodpressure.ui.export.ExportScreen
 import de.medando.bloodpressure.ui.navigation.AnalysisRoute
 import de.medando.bloodpressure.ui.navigation.DevicesRoute
 import de.medando.bloodpressure.ui.navigation.ExportRoute
@@ -79,7 +79,7 @@ fun BloodPressureApp() {
                     // Opened from the editor or from Settings, on top of that tab.
                     entry<DevicesRoute> { DevicesScreen(onBack = { navigation.back(from = DevicesRoute) }) }
                     entry<AnalysisRoute> { AnalysisScreen() }
-                    entry<ExportRoute> { PlaceholderScreen(R.string.nav_export) }
+                    entry<ExportRoute> { ExportScreen() }
                     entry<SettingsRoute> { SettingsScreen(onManageDevices = { navigation.navigate(DevicesRoute) }) }
                 },
             ),

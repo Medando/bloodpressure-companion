@@ -312,7 +312,6 @@ class AnalysisContentTest {
         compose.onAllNodesWithText("131").assertCountEquals(4)
         compose.onNodeWithText(string(R.string.statistics_by_weekday)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(string(R.string.statistics_chart_explanation)).assertExists()
-        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
     }
 
     @Test
@@ -363,7 +362,6 @@ class AnalysisContentTest {
         compose.onNodeWithText(string(R.string.statistics_total)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("4").assertExists()
         compose.onNodeWithText(percent(100)).assertExists()
-        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
         fullScreenButton().assertDoesNotExist()
     }
 
@@ -485,7 +483,6 @@ class AnalysisContentTest {
         compose.onNodeWithText(string(R.string.statistics_empty_text)).assertIsDisplayed()
         chartNode().assertDoesNotExist()
         fullScreenButton().assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
     }
 
     @Test
@@ -508,7 +505,6 @@ class AnalysisContentTest {
         compose.onNodeWithText(string(R.string.chart_explanation)).assertIsDisplayed()
         fullScreenButton().assertIsDisplayed()
         compose.onNodeWithText(string(R.string.chart_too_few_title)).assertDoesNotExist()
-        compose.onNodeWithText(string(R.string.placeholder_not_implemented)).assertDoesNotExist()
     }
 
     @Test

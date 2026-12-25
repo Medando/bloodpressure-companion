@@ -5,7 +5,6 @@
     <string name="nav_analysis">Auswertung</string>
     <string name="nav_export">Export</string>
     <string name="nav_settings">Einstellungen</string>
-    <string name="placeholder_not_implemented">Noch nicht umgesetzt</string>
     <string name="readings_empty_title">Noch keine Messwerte</string>
     <string name="readings_empty_text">Tippen Sie auf +, um Ihren ersten Messwert hinzuzufügen.</string>
     <string name="readings_pressure">%1$d/%2$d mmHg</string>
@@ -158,4 +157,8 @@
     <string name="distribution_share">Anteil</string>
     <string name="distribution_percent">%1$d %%</string>
     <string name="distribution_percent_below">&lt;%1$d %%</string>
+    <string name="export_csv_title">CSV-Datei</string>
+    <string name="export_csv_text">Jeder Messwert mit allen Angaben, für Tabellenkalkulationen und andere Apps.</string>
+    <string name="action_export_csv">CSV exportieren</string>
+    <string name="export_failed">Export fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
 </resources>

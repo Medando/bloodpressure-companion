@@ -19,18 +19,16 @@ import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
+import de.medando.bloodpressure.ui.dayChanges
 import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
 import java.time.DayOfWeek
-import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -65,19 +63,8 @@ class AnalysisViewModel @Inject constructor(
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    /** Ticks now and at every following midnight, so "today" moves on while the screen stays open. */
-    private val dayChanges = flow {
-        while (true) {
-            emit(Unit)
-            val zone = zone.get()
-            val now = clock.instant()
-            val nextDay = LocalDate.ofInstant(now, zone).plusDays(1).atStartOfDay(zone).toInstant()
-            delay(Duration.between(now, nextDay).toMillis().coerceAtLeast(1))
-        }
-    }
-
     val uiState: StateFlow<AnalysisUiState> =
-        combine(settings.settings, readings.observeAll(), dayChanges) { settings, all, _ ->
+        combine(settings.settings, readings.observeAll(), dayChanges(clock, zone)) { settings, all, _ ->
             val zone = zone.get()
             val firstDayOfWeek = settings.firstDayOfWeek ?: systemFirstDayOfWeek(locale.get())
             val matches = settings.analysis.filter.matcher(

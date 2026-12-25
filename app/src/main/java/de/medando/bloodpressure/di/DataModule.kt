@@ -14,11 +14,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import de.medando.bloodpressure.data.export.CacheReadingExporter
 import de.medando.bloodpressure.data.local.AppDatabase
 import de.medando.bloodpressure.data.repository.DataStoreSettingsRepository
 import de.medando.bloodpressure.data.repository.RoomDeviceRepository
 import de.medando.bloodpressure.data.repository.RoomReadingRepository
 import de.medando.bloodpressure.domain.repository.DeviceRepository
+import de.medando.bloodpressure.domain.repository.ReadingExporter
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
 import de.medando.bloodpressure.systemLocale
@@ -76,4 +78,5 @@ abstract class RepositoryModule {
     @Binds abstract fun readings(impl: RoomReadingRepository): ReadingRepository
     @Binds abstract fun devices(impl: RoomDeviceRepository): DeviceRepository
     @Binds abstract fun settings(impl: DataStoreSettingsRepository): SettingsRepository
+    @Binds abstract fun exporter(impl: CacheReadingExporter): ReadingExporter
 }
