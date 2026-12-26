@@ -2,6 +2,8 @@ package de.medando.bloodpressure.ui.analysis
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -37,6 +40,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -93,7 +99,12 @@ class AnalysisContentTest {
     private var contentWidth by mutableStateOf<Dp?>(null)
 
     /** Applies changes back to the state, like the ViewModel does. */
-    private fun setContent(initial: AnalysisUiState, width: Dp? = null, fontScale: Float? = null) {
+    private fun setContent(
+        initial: AnalysisUiState,
+        width: Dp? = null,
+        fontScale: Float? = null,
+        height: Dp? = null,
+    ) {
         contentWidth = width
         var uiState by mutableStateOf(initial)
         fun select(transform: (AnalysisSelection) -> AnalysisSelection) {
@@ -103,10 +114,14 @@ class AnalysisContentTest {
             val density = LocalDensity.current
             CompositionLocalProvider(
                 LocalDensity provides Density(density.density, fontScale ?: density.fontScale),
+                // Its stretch past the top runs on wall-clock time, so it doesn't settle under the test clock.
+                LocalOverscrollFactory provides null,
             ) {
                 MaterialTheme {
                     AnalysisContent(
-                        modifier = contentWidth?.let { Modifier.requiredWidth(it) } ?: Modifier,
+                        modifier = Modifier
+                            .then(contentWidth?.let { Modifier.requiredWidth(it) } ?: Modifier)
+                            .then(height?.let { Modifier.requiredHeight(it) } ?: Modifier),
                         uiState = uiState,
                         onPeriodChange = {
                             events += "period $it"
@@ -359,6 +374,46 @@ class AnalysisContentTest {
         compose.onAllNodesWithText("131").assertCountEquals(4)
         compose.onNodeWithText(string(R.string.statistics_by_weekday)).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(string(R.string.statistics_chart_explanation)).assertExists()
+    }
+
+    @Test
+    fun scrollingTheContentScrollsTheHeaderAwayAndBack() {
+        setContent(withStatistics, height = 480.dp)
+        val expanded = fieldBounds(R.string.analysis_period).top
+        val content = compose.onNode(
+            hasScrollAction() and hasAnyDescendant(hasText(tableTitle(R.string.field_systolic, R.string.unit_mmhg))),
+        )
+
+        content.performTouchInput { swipeUp() }
+        assertTrue(fieldBounds(R.string.analysis_period).top < expanded)
+
+        repeat(3) { content.performTouchInput { swipeDown() } }
+        assertEquals(expanded, fieldBounds(R.string.analysis_period).top, 1f)
+    }
+
+    @Test
+    fun draggingTheHeaderMakesRoomForContentThatDoesNotScroll() {
+        // Below the app bars of a phone in landscape, where the header takes all the height.
+        setContent(loaded, height = 240.dp)
+        compose.onNodeWithText(string(R.string.statistics_empty_title)).assertIsNotDisplayed()
+
+        compose.onNodeWithText(string(R.string.analysis_period))
+            .performTouchInput { swipe(center, center - Offset(0f, 1000f)) }
+        compose.onNodeWithText(string(R.string.statistics_empty_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun headerTallerThanTheWindowCanBeDraggedToItsTabs() {
+        setContent(loaded, height = 240.dp, fontScale = 1.5f)
+        val chartTab = tab(R.string.analysis_tab_chart)
+        chartTab.assertIsNotDisplayed()
+
+        // Just far enough to bring the tabs where the field's center was, which is in view.
+        val field = compose.onNodeWithText(string(R.string.analysis_period))
+        val fieldCenter = field.fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }
+        val distance = chartTab.fetchSemanticsNode().positionInRoot.y - fieldCenter
+        field.performTouchInput { swipe(center, center - Offset(0f, distance + viewConfiguration.touchSlop)) }
+        chartTab.assertIsDisplayed()
     }
 
     @Test

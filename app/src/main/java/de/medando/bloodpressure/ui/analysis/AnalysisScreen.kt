@@ -1,10 +1,15 @@
 package de.medando.bloodpressure.ui.analysis
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -18,14 +23,23 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,6 +50,7 @@ import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import kotlin.math.roundToInt
 
 /** Stateful entry point: wires the ViewModel to [AnalysisContent]. */
 @Composable
@@ -82,21 +97,24 @@ fun AnalysisContent(
     ) { innerPadding ->
         if (!uiState.isLoaded) return@Scaffold
         val selection = uiState.selection
-        Column(
+        CollapsingHeader(
+            header = {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ReadingFilterFields(selection.filter, onPeriodChange, onTimeOfDayChange, onCustomPeriodChange)
+                    AnalysisTabs(selection.tab, onTabChange)
+                    Text(
+                        text = uiState.readings.size.let { pluralStringResource(R.plurals.analysis_reading_count, it, it) },
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding),
-            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ReadingFilterFields(selection.filter, onPeriodChange, onTimeOfDayChange, onCustomPeriodChange)
-            AnalysisTabs(selection.tab, onTabChange)
-            Text(
-                text = uiState.readings.size.let { pluralStringResource(R.plurals.analysis_reading_count, it, it) },
-                modifier = Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
             when (selection.tab) {
                 AnalysisTab.CHART -> ChartTab(
                     uiState.readings,
@@ -105,11 +123,9 @@ fun AnalysisContent(
                     uiState.firstDayOfWeek,
                     chartSelectedId,
                     { chartSelectedId = it },
-                    Modifier.weight(1f),
                 )
-                AnalysisTab.STATISTICS -> StatisticsTab(uiState.statistics, uiState.firstDayOfWeek, Modifier.weight(1f))
-                AnalysisTab.DISTRIBUTION ->
-                    DistributionTab(uiState.distribution, selection.basis, onBasisChange, Modifier.weight(1f))
+                AnalysisTab.STATISTICS -> StatisticsTab(uiState.statistics, uiState.firstDayOfWeek)
+                AnalysisTab.DISTRIBUTION -> DistributionTab(uiState.distribution, selection.basis, onBasisChange)
             }
         }
         val selectionLabel = stringResource(
@@ -145,6 +161,66 @@ private val AnalysisUiState.hasFullScreen: Boolean
         AnalysisTab.STATISTICS -> statistics.total != null
         AnalysisTab.DISTRIBUTION -> false
     }
+
+/**
+ * [header] above [content], which gets the rest of the height. Scrolling [content] up first scrolls [header] away,
+ * so the content has room on short screens such as phones in landscape; scrolling down at its top brings it back.
+ * Dragging the header moves it too, so content without room or without scrolling can still be uncovered.
+ */
+@Composable
+private fun CollapsingHeader(
+    header: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val state = rememberSaveable(saver = CollapsingHeaderState.Saver) { CollapsingHeaderState() }
+    val draggableHeader = @Composable {
+        Box(Modifier.draggable(rememberDraggableState { state.scrollBy(it) }, Orientation.Vertical)) { header() }
+    }
+    Layout(
+        contents = listOf(draggableHeader, content),
+        modifier = modifier.clipToBounds().nestedScroll(state.connection),
+    ) { (headerMeasurables, contentMeasurables), constraints ->
+        val headerPlaceable = headerMeasurables.single()
+            .measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+        state.headerHeight = headerPlaceable.height
+        val visibleHeader = headerPlaceable.height + state.offset.roundToInt().coerceAtLeast(-headerPlaceable.height)
+        val contentHeight = (constraints.maxHeight - visibleHeader).coerceAtLeast(0)
+        val contentPlaceable = contentMeasurables.single()
+            .measure(constraints.copy(minHeight = contentHeight, maxHeight = contentHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            headerPlaceable.place(0, visibleHeader - headerPlaceable.height)
+            contentPlaceable.place(0, visibleHeader)
+        }
+    }
+}
+
+private class CollapsingHeaderState(offset: Float = 0f) {
+    /** Set by layout. */
+    var headerHeight = 0
+
+    /** How far the header is scrolled away, from 0 to -[headerHeight]; read in layout only. */
+    var offset by mutableFloatStateOf(offset)
+
+    val connection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset =
+            if (available.y < 0) scrollBy(available.y) else Offset.Zero
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset =
+            if (available.y > 0) scrollBy(available.y) else Offset.Zero
+    }
+
+    fun scrollBy(delta: Float): Offset {
+        // Clamped, as the header may have shrunk since the offset was set.
+        val previous = offset.coerceIn(-headerHeight.toFloat(), 0f)
+        offset = (previous + delta).coerceIn(-headerHeight.toFloat(), 0f)
+        return Offset(0f, offset - previous)
+    }
+
+    companion object {
+        val Saver = Saver<CollapsingHeaderState, Float>(save = { it.offset }, restore = { CollapsingHeaderState(it) })
+    }
+}
 
 /** Fixed tabs while every label fits on one line, else scrollable, so no label breaks mid-word. */
 @Composable
