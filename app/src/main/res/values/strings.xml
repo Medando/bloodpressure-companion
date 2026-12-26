@@ -202,4 +202,19 @@
     <string name="report_basis_both">%1$s, categorized by systolic and diastolic values</string>
     <string name="report_basis_systolic">%1$s, categorized by systolic values</string>
     <string name="report_basis_diastolic">%1$s, categorized by diastolic values</string>
+    <string name="settings_backup">Backup</string>
+    <string name="settings_backup_text">All your readings, devices and settings in one file.</string>
+    <string name="backup_save_to_file">Save to file</string>
+    <string name="backup_save_to_file_text">Choose where, e.g. a cloud folder</string>
+    <string name="backup_share">Share</string>
+    <string name="backup_share_text">Send the file to another app</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Backup saved with %1$d reading</item>
+        <item quantity="other">Backup saved with %1$d readings</item>
+    </plurals>
+    <plurals name="backup_shared">
+        <item quantity="one">Backup with %1$d reading ready to share</item>
+        <item quantity="other">Backup with %1$d readings ready to share</item>
+    </plurals>
+    <string name="backup_failed">Backup failed. Please try again.</string>
 </resources>

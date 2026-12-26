@@ -42,7 +42,7 @@ class CacheReadingExporterTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val zone = ZoneId.of("Europe/Berlin")
     private val now = Instant.parse("2026-12-25T10:00:00Z")
-    private val exporter = CacheReadingExporter(context, Clock.fixed(now, ZoneOffset.UTC), { zone }, Dispatchers.IO)
+    private val exporter = CacheReadingExporter(context, Clock.fixed(now, ZoneOffset.UTC), { zone }, ShareCache(context, Dispatchers.IO))
 
     private fun readings(count: Int) = List(count) { index ->
         Reading(

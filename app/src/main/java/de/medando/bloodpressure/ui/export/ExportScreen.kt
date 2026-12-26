@@ -1,7 +1,5 @@
 package de.medando.bloodpressure.ui.export
 
-import android.content.ClipData
-import android.content.Intent
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
@@ -49,7 +47,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
@@ -60,6 +57,7 @@ import de.medando.bloodpressure.domain.model.ReportOptions
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.ui.analysis.BasisToggles
 import de.medando.bloodpressure.ui.analysis.ReadingFilterFields
+import de.medando.bloodpressure.ui.openShareSheet
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 
 /** Stateful entry point: wires the ViewModel to [ExportContent] and hands exported files to the share sheet. */
@@ -76,14 +74,7 @@ fun ExportScreen(viewModel: ExportViewModel = hiltViewModel()) {
     }
     LaunchedEffect(uiState.share) {
         val file = uiState.share ?: return@LaunchedEffect
-        val uri = file.uri.toUri()
-        val send = Intent(Intent.ACTION_SEND)
-            .setType(file.mimeType)
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        // Lets the share sheet preview the file.
-        send.clipData = ClipData.newRawUri(null, uri)
-        context.startActivity(Intent.createChooser(send, null))
+        context.openShareSheet(file)
         viewModel.onShared()
     }
     ExportContent(

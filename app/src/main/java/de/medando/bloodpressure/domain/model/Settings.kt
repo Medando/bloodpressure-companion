@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.Locale
 
+/** A new field also belongs in the backup, see `SettingsDto`. */
 data class Settings(
     /** `null` follows the device locale. */
     val firstDayOfWeek: DayOfWeek? = null,

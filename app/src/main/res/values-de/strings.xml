@@ -187,4 +187,19 @@
     <string name="report_basis_both">%1$s, eingestuft nach systolischem und diastolischem Wert</string>
     <string name="report_basis_systolic">%1$s, eingestuft nach systolischem Wert</string>
     <string name="report_basis_diastolic">%1$s, eingestuft nach diastolischem Wert</string>
+    <string name="settings_backup">Datensicherung</string>
+    <string name="settings_backup_text">Alle Ihre Messwerte, Messgeräte und Einstellungen in einer Datei.</string>
+    <string name="backup_save_to_file">In Datei speichern</string>
+    <string name="backup_save_to_file_text">Speicherort wählen, z. B. einen Cloud-Ordner</string>
+    <string name="backup_share">Teilen</string>
+    <string name="backup_share_text">Datei an eine andere App senden</string>
+    <plurals name="backup_saved">
+        <item quantity="one">Sicherung mit %1$d Messwert gespeichert</item>
+        <item quantity="other">Sicherung mit %1$d Messwerten gespeichert</item>
+    </plurals>
+    <plurals name="backup_shared">
+        <item quantity="one">Sicherung mit %1$d Messwert bereit zum Teilen</item>
+        <item quantity="other">Sicherung mit %1$d Messwerten bereit zum Teilen</item>
+    </plurals>
+    <string name="backup_failed">Sicherung fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
 </resources>

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Exports handed to the share sheet; see CacheReadingExporter. -->
+<!-- Exports handed to the share sheet; see ShareCache. -->
 <paths>
     <cache-path name="exports" path="exports/" />
 </paths>

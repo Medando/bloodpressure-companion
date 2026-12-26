@@ -37,6 +37,9 @@ android {
         compose = true
     }
 
+    // MockContentResolver for FileBackupExporterTest; part of the platform, not a dependency.
+    useLibrary("android.test.mock")
+
     testOptions {
         managedDevices {
             localDevices {
@@ -83,6 +86,7 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.core)
+    implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

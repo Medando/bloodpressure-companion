@@ -4,14 +4,19 @@ import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -58,6 +63,8 @@ class SettingsContentTest {
     private val nameEvents = mutableListOf<String>()
     private val dateOfBirthEvents = mutableListOf<LocalDate?>()
     private var manageDevicesClicks = 0
+    private val backupEvents = mutableListOf<String>()
+    private var backup by mutableStateOf(BackupUiState())
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
 
@@ -91,6 +98,13 @@ class SettingsContentTest {
                     onNameChange = { nameEvents += it },
                     onDateOfBirthChange = { dateOfBirthEvents += it },
                     onManageDevices = { manageDevicesClicks++ },
+                    backup = backup,
+                    onSaveBackup = { backupEvents += "save" },
+                    onShareBackup = { backupEvents += "share" },
+                    onBackupMessageShown = {
+                        backupEvents += "message shown"
+                        backup = BackupUiState()
+                    },
                 )
             }
         }
@@ -447,6 +461,60 @@ class SettingsContentTest {
         assertEquals(listOf<LocalDate?>(null), dateOfBirthEvents)
         compose.onNode(isDialog()).assertDoesNotExist()
     }
+
+    @Test
+    fun backupSectionForwardsSaveAndShare() {
+        setContent(firstDayOfWeek = null)
+
+        compose.onNodeWithText(string(R.string.settings_backup)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.settings_backup_text)).performScrollTo().assertIsDisplayed()
+        backupRow(R.string.backup_save_to_file).performScrollTo().assertIsEnabled().performClick()
+        backupRow(R.string.backup_share).performScrollTo().assertIsEnabled().performClick()
+
+        assertEquals(listOf("save", "share"), backupEvents)
+    }
+
+    @Test
+    fun backupIsDisabledWhileWriting() {
+        backup = BackupUiState(isWorking = true)
+        setContent(firstDayOfWeek = null)
+
+        backupRow(R.string.backup_save_to_file).performScrollTo().assertIsNotEnabled()
+        backupRow(R.string.backup_share).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun showsNumberOfReadingsSavedOnce() {
+        val message = compose.activity.resources.getQuantityString(R.plurals.backup_saved, 42, 42)
+        assertBackupMessageShownOnce(BackupUiState(savedReadings = 42), message)
+    }
+
+    @Test
+    fun showsNumberOfReadingsSharedOnce() {
+        val message = compose.activity.resources.getQuantityString(R.plurals.backup_shared, 1, 1)
+        assertBackupMessageShownOnce(BackupUiState(sharedReadings = 1), message)
+    }
+
+    @Test
+    fun showsFailureOnce() {
+        assertBackupMessageShownOnce(BackupUiState(isFailed = true), string(R.string.backup_failed))
+    }
+
+    private fun assertBackupMessageShownOnce(state: BackupUiState, message: String) {
+        compose.mainClock.autoAdvance = false
+        backup = state
+        setContent(firstDayOfWeek = null)
+        compose.mainClock.advanceTimeByFrame()
+
+        compose.onNodeWithText(message).assertIsDisplayed()
+
+        compose.mainClock.advanceTimeBy(10_000)
+        compose.onNodeWithText(message).assertDoesNotExist()
+        assertEquals(listOf("message shown"), backupEvents)
+    }
+
+    /** The row, not its supporting text. */
+    private fun backupRow(@StringRes title: Int) = compose.onNode(hasText(string(title)) and hasClickAction())
 
     private fun openName() =
         compose.onNodeWithText(string(R.string.settings_name)).performScrollTo().performClick()

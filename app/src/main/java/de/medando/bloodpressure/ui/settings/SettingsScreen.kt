@@ -1,5 +1,8 @@
 package de.medando.bloodpressure.ui.settings
 
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -26,6 +29,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
@@ -36,19 +41,23 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -62,8 +71,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.domain.model.BACKUP_MIME_TYPE
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
@@ -74,6 +87,7 @@ import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.TimePickerModeToggle
+import de.medando.bloodpressure.ui.openShareSheet
 import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
@@ -91,13 +105,37 @@ private val FIRST_DAY_OPTIONS = listOf(null, DayOfWeek.MONDAY, DayOfWeek.SATURDA
 
 private const val MAX_LIMIT_DIGITS = 3
 
+/** Material's opacity for disabled content. */
+private const val DISABLED_ALPHA = 0.38f
+
 /** The date picker's default first year. The repository drops a stored date of birth before it. */
 private const val MIN_BIRTH_YEAR = 1900
 
-/** Stateful entry point: wires the ViewModel to [SettingsContent]. */
+/** Stateful entry point: wires the ViewModels to [SettingsContent] and hands backups to the file picker or share sheet. */
 @Composable
-fun SettingsScreen(onManageDevices: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    onManageDevices: () -> Unit,
+    viewModel: SettingsViewModel = hiltViewModel(),
+    backupViewModel: BackupViewModel = hiltViewModel(),
+) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val backup by backupViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = LocalActivity.current
+    // Before the launcher, so a file picked before process death reaches a started visit.
+    DisposableEffect(backupViewModel) {
+        backupViewModel.onOpen()
+        // A rotation recreates the screen within the same visit.
+        onDispose { if (activity?.isChangingConfigurations != true) backupViewModel.onLeave() }
+    }
+    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) {
+        it?.let { uri -> backupViewModel.onSaveToFile(uri.toString()) }
+    }
+    LaunchedEffect(backup.share) {
+        val file = backup.share ?: return@LaunchedEffect
+        context.openShareSheet(file)
+        backupViewModel.onShared()
+    }
     SettingsContent(
         uiState = uiState,
         onFirstDayOfWeekChange = viewModel::onFirstDayOfWeekChange,
@@ -107,6 +145,10 @@ fun SettingsScreen(onManageDevices: () -> Unit, viewModel: SettingsViewModel = h
         onNameChange = viewModel::onNameChange,
         onDateOfBirthChange = viewModel::onDateOfBirthChange,
         onManageDevices = onManageDevices,
+        backup = backup,
+        onSaveBackup = { createDocument.launch(backupViewModel.fileName()) },
+        onShareBackup = backupViewModel::onShare,
+        onBackupMessageShown = backupViewModel::onMessageShown,
     )
 }
 
@@ -122,8 +164,31 @@ fun SettingsContent(
     onNameChange: (String) -> Unit,
     onDateOfBirthChange: (LocalDate?) -> Unit,
     onManageDevices: () -> Unit,
+    backup: BackupUiState,
+    onSaveBackup: () -> Unit,
+    onShareBackup: () -> Unit,
+    onBackupMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val backupMessage = when {
+        backup.isFailed -> stringResource(R.string.backup_failed)
+        backup.savedReadings != null ->
+            pluralStringResource(R.plurals.backup_saved, backup.savedReadings, backup.savedReadings)
+        backup.sharedReadings != null ->
+            pluralStringResource(R.plurals.backup_shared, backup.sharedReadings, backup.sharedReadings)
+        else -> null
+    }
+    val currentOnBackupMessageShown by rememberUpdatedState(onBackupMessageShown)
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(backupMessage) {
+        if (backupMessage == null) return@LaunchedEffect
+        // Starts over once the user is back from the share sheet, so the message isn't missed behind it.
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snackbarHostState.showSnackbar(backupMessage)
+            currentOnBackupMessageShown()
+        }
+    }
     // Pinned: the bar stays in place and takes on a container colour while the rows scroll beneath it.
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -131,6 +196,7 @@ fun SettingsContent(
         topBar = {
             TopAppBar(title = { Text(stringResource(R.string.nav_settings)) }, scrollBehavior = scrollBehavior)
         },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         if (!uiState.isLoaded) return@Scaffold
         Column(
@@ -155,6 +221,7 @@ fun SettingsContent(
             )
             NamePreference(uiState.settings.name, onNameChange)
             DateOfBirthPreference(uiState.settings.dateOfBirth, onDateOfBirthChange)
+            BackupPreferences(backup, onSaveBackup, onShareBackup)
         }
     }
 }
@@ -497,6 +564,29 @@ private fun DateOfBirthDialog(
 }
 
 @Composable
+private fun BackupPreferences(backup: BackupUiState, onSave: () -> Unit, onShare: () -> Unit) {
+    SectionHeader(stringResource(R.string.settings_backup))
+    Text(
+        text = stringResource(R.string.settings_backup_text),
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    PreferenceRow(
+        title = stringResource(R.string.backup_save_to_file),
+        value = stringResource(R.string.backup_save_to_file_text),
+        onClick = onSave,
+        enabled = !backup.isWorking,
+    )
+    PreferenceRow(
+        title = stringResource(R.string.backup_share),
+        value = stringResource(R.string.backup_share_text),
+        onClick = onShare,
+        enabled = !backup.isWorking,
+    )
+}
+
+@Composable
 private fun IntRange.rangeError(): String = stringResource(R.string.error_value_range, first, last)
 
 @Composable
@@ -589,10 +679,12 @@ private fun SectionHeader(title: String) {
 }
 
 @Composable
-private fun PreferenceRow(title: String, onClick: () -> Unit, value: String? = null) {
+private fun PreferenceRow(title: String, onClick: () -> Unit, value: String? = null, enabled: Boolean = true) {
     ListItem(
         headlineContent = { Text(title) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier
+            .clickable(enabled = enabled, onClick = onClick)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA),
         supportingContent = value?.let { { Text(it) } },
     )
 }
