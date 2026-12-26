@@ -170,4 +170,36 @@
     <string name="export_csv_text">Each reading with all its details, for spreadsheets and other apps.</string>
     <string name="action_export_csv">Export CSV</string>
     <string name="export_failed">Export failed. Please try again.</string>
+    <string name="period_custom">Custom</string>
+    <string name="period_custom_range" translatable="false">%1$s – %2$s</string>
+    <string name="period_custom_title">Choose period</string>
+    <string name="export_pdf_title">PDF report</string>
+    <string name="export_pdf_text">A report to print or give to your doctor.</string>
+    <string name="action_export_pdf">Export PDF</string>
+    <string name="export_paper_size">Paper size</string>
+    <string name="paper_size_a4" translatable="false">A4</string>
+    <string name="paper_size_letter" translatable="false">Letter</string>
+    <string name="export_content">Content</string>
+    <string name="export_content_empty">Choose at least one item.</string>
+    <string name="report_values">Values table</string>
+    <string name="report_details">With site, position, device, sleep and comment</string>
+    <string name="report_statistics">Max, mean and min</string>
+    <string name="report_distribution">Category distribution</string>
+    <string name="report_readings_chart">Readings chart</string>
+    <string name="report_means_chart">Chart by weekday</string>
+    <string name="report_distribution_chart">Distribution chart</string>
+    <string name="report_title">Blood pressure report</string>
+    <string name="report_created">Created</string>
+    <string name="report_period_dates" translatable="false">%1$s (%2$s)</string>
+    <string name="report_footer" translatable="false">%1$s · %2$s</string>
+    <string name="report_page">Page %1$d of %2$d</string>
+    <string name="report_chart_explanation">Shaded bands show the target range, dashed lines the highest value in the period.</string>
+    <string name="report_means_heading">Max, mean and min by weekday</string>
+    <string name="report_values_note">Values above the target range are bold.</string>
+    <string name="report_column_pressure">Blood pressure (mmHg)</string>
+    <string name="report_sleep" translatable="false">%1$d:%2$02d</string>
+    <string name="report_column_sleep">Sleep (h:mm)</string>
+    <string name="report_basis_both">%1$s, categorized by systolic and diastolic values</string>
+    <string name="report_basis_systolic">%1$s, categorized by systolic values</string>
+    <string name="report_basis_diastolic">%1$s, categorized by diastolic values</string>
 </resources>

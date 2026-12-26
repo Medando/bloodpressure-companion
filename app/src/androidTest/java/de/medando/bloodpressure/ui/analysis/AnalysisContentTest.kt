@@ -16,11 +16,13 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -43,6 +45,7 @@ import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Distribution
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
@@ -61,8 +64,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.Locale
 
 /** Tests the stateless screen. Strings come from resources, so the device language doesn't matter. */
@@ -109,6 +115,10 @@ class AnalysisContentTest {
                         onTimeOfDayChange = {
                             events += "time of day $it"
                             select { s -> s.copy(filter = s.filter.copy(timeOfDay = it)) }
+                        },
+                        onCustomPeriodChange = {
+                            events += "custom ${it.first}..${it.last}"
+                            select { s -> s.copy(filter = s.filter.withCustom(it)) }
                         },
                         onTabChange = {
                             events += "tab $it"
@@ -172,7 +182,7 @@ class AnalysisContentTest {
         listOf(
             R.string.period_today, R.string.period_current_week, R.string.period_last_7_days,
             R.string.period_current_month, R.string.period_last_30_days, R.string.period_current_year,
-            R.string.period_last_365_days, R.string.period_all,
+            R.string.period_last_365_days, R.string.period_all, R.string.period_custom,
         ).forEach { menuItem(it).assertExists() }
         menuItem(R.string.period_last_30_days).assertIsSelected()
         menuItem(R.string.period_today).assertIsNotSelected()
@@ -181,6 +191,43 @@ class AnalysisContentTest {
         assertEquals(listOf("period CURRENT_YEAR"), events)
         compose.onNode(isPopup()).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.period_current_year)).assertExists()
+    }
+
+    @Test
+    fun customPeriodAsksForDaysAndCancelKeepsPeriod() {
+        setContent(loaded)
+
+        compose.onNodeWithText(string(R.string.analysis_period)).performClick()
+        menuItem(R.string.period_custom).performClick()
+
+        compose.onNodeWithText(string(R.string.period_custom_title)).assertIsDisplayed()
+        // No days chosen yet.
+        compose.onNode(hasText(string(R.string.action_ok)) and hasClickAction()).assertIsNotEnabled()
+        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        compose.onNodeWithText(string(R.string.period_custom_title)).assertDoesNotExist()
+        assertEquals(emptyList<String>(), events)
+        compose.onNodeWithText(string(R.string.period_last_30_days)).assertExists()
+    }
+
+    @Test
+    fun customPeriodShowsItsDaysAndStartsFromThem() {
+        val days = DateRange(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8))
+        setContent(loaded.copy(selection = AnalysisSelection(ReadingFilter(Period.CUSTOM, custom = days))))
+        val locale = compose.activity.resources.configuration.locales[0]
+        fun range(style: FormatStyle): String {
+            val format = DateTimeFormatter.ofLocalizedDate(style).withLocale(locale)
+            return compose.activity.getString(R.string.period_custom_range, format.format(days.first), format.format(days.last))
+        }
+
+        compose.onNodeWithText(range(FormatStyle.MEDIUM)).assertExists()
+        compose.onNodeWithText(string(R.string.analysis_period)).performClick()
+        menuItem(R.string.period_custom).assertIsSelected().performClick()
+        // The picker's headline, short to fit one line.
+        compose.onNodeWithText(range(FormatStyle.SHORT)).assertExists()
+        compose.onNode(hasText(string(R.string.action_ok)) and hasClickAction()).assertIsEnabled().performClick()
+
+        assertEquals(listOf("custom 2026-11-02..2026-11-08"), events)
     }
 
     @Test
@@ -455,6 +502,7 @@ class AnalysisContentTest {
                     uiState = withStatistics,
                     onPeriodChange = {},
                     onTimeOfDayChange = {},
+                    onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
                 )
@@ -569,6 +617,7 @@ class AnalysisContentTest {
                     uiState = chart,
                     onPeriodChange = {},
                     onTimeOfDayChange = {},
+                    onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
                 )
@@ -609,6 +658,7 @@ class AnalysisContentTest {
                     uiState = chart,
                     onPeriodChange = {},
                     onTimeOfDayChange = {},
+                    onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
                 )
@@ -669,6 +719,7 @@ class AnalysisContentTest {
                     uiState = uiState,
                     onPeriodChange = {},
                     onTimeOfDayChange = {},
+                    onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
                 )

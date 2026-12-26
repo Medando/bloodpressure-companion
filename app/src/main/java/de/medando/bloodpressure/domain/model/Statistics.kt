@@ -47,3 +47,6 @@ data class Statistics(
         )
     }
 }
+
+/** The seven days of a week starting on [first]. */
+fun weekFrom(first: DayOfWeek): List<DayOfWeek> = List(7) { first.plus(it.toLong()) }

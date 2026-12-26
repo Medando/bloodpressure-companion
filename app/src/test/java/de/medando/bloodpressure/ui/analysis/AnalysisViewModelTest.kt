@@ -4,6 +4,7 @@ import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.Category
 import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Distribution
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Period
@@ -40,6 +41,7 @@ import org.junit.Test
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -144,6 +146,16 @@ class AnalysisViewModelTest {
 
         viewModel.onPeriodChange(Period.ALL)
         assertEquals(readings.all.value, state.readings)
+    }
+
+    @Test
+    fun `choosing a custom period stores its days and filters by them`() = test {
+        val days = DateRange(LocalDate.parse("2026-11-22"), LocalDate.parse("2026-11-27"))
+        viewModel.onTimeOfDayChange(TimeOfDay.MORNING)
+        viewModel.onCustomPeriodChange(days)
+
+        assertEquals(ReadingFilter(Period.CUSTOM, TimeOfDay.MORNING, days), settings.settings.value.analysis.filter)
+        assertEquals(listOf(sunday), state.readings)
     }
 
     @Test

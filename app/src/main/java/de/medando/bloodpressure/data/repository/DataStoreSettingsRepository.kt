@@ -11,9 +11,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
+import de.medando.bloodpressure.domain.model.ReportOptions
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
@@ -40,7 +43,7 @@ class DataStoreSettingsRepository @Inject constructor(
         val DEFAULTS = Settings()
         const val MINUTES_PER_DAY = 24 * 60
         /** From the date picker's first year to the last year its text input can show. */
-        val DATE_OF_BIRTH_DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(9999, 12, 31).toEpochDay()
+        val DATE_DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(9999, 12, 31).toEpochDay()
     }
 
     private object Keys {
@@ -59,6 +62,17 @@ class DataStoreSettingsRepository @Inject constructor(
         val analysisTimeOfDay = stringPreferencesKey("analysis_time_of_day")
         val analysisTab = stringPreferencesKey("analysis_tab")
         val analysisBasis = stringPreferencesKey("analysis_basis")
+        val analysisCustomFrom = longPreferencesKey("analysis_custom_from_epoch_day")
+        val analysisCustomTo = longPreferencesKey("analysis_custom_to_epoch_day")
+        val reportPaperSize = stringPreferencesKey("report_paper_size")
+        val reportValues = booleanPreferencesKey("report_values")
+        val reportDetails = booleanPreferencesKey("report_details")
+        val reportStatistics = booleanPreferencesKey("report_statistics")
+        val reportDistribution = booleanPreferencesKey("report_distribution")
+        val reportDistributionBasis = stringPreferencesKey("report_distribution_basis")
+        val reportReadingsChart = booleanPreferencesKey("report_readings_chart")
+        val reportMeansChart = booleanPreferencesKey("report_means_chart")
+        val reportDistributionChart = booleanPreferencesKey("report_distribution_chart")
     }
 
     private fun Preferences.toSettings(): Settings {
@@ -69,6 +83,16 @@ class DataStoreSettingsRepository @Inject constructor(
             this[key]?.takeIf { it in 0 until MINUTES_PER_DAY }?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: fallback
         val sys = this[Keys.targetSystolic]
         val dia = this[Keys.targetDiastolic]
+        val customFrom = this[Keys.analysisCustomFrom]?.takeIf { it in DATE_DAYS }
+        val customTo = this[Keys.analysisCustomTo]?.takeIf { it in DATE_DAYS }
+        val custom = if (customFrom != null && customTo != null && customFrom <= customTo) {
+            DateRange(LocalDate.ofEpochDay(customFrom), LocalDate.ofEpochDay(customTo))
+        } else {
+            null
+        }
+        // A custom period without its days falls back to the default.
+        val period = enum<Period>(Keys.analysisPeriod)?.takeIf { it != Period.CUSTOM || custom != null }
+        val report = DEFAULTS.report
         return Settings(
             firstDayOfWeek = this[Keys.firstDayOfWeek]?.let { DayOfWeek.entries.getOrNull(it - 1) },
             timesOfDay = TimesOfDay(
@@ -80,15 +104,27 @@ class DataStoreSettingsRepository @Inject constructor(
             guideline = enum<Guideline>(Keys.guideline) ?: DEFAULTS.guideline,
             targetRange = if (sys != null && dia != null) TargetRange(sys, dia).takeIf { it.isValid } else null,
             name = this[Keys.name],
-            dateOfBirth = this[Keys.dateOfBirth]?.takeIf { it in DATE_OF_BIRTH_DAYS }?.let(LocalDate::ofEpochDay),
+            dateOfBirth = this[Keys.dateOfBirth]?.takeIf { it in DATE_DAYS }?.let(LocalDate::ofEpochDay),
             disclaimerAccepted = this[Keys.disclaimerAccepted] ?: DEFAULTS.disclaimerAccepted,
             analysis = AnalysisSelection(
                 filter = ReadingFilter(
-                    period = enum<Period>(Keys.analysisPeriod) ?: DEFAULTS.analysis.filter.period,
+                    period = period ?: DEFAULTS.analysis.filter.period,
                     timeOfDay = enum<TimeOfDay>(Keys.analysisTimeOfDay),
+                    custom = custom,
                 ),
                 tab = enum<AnalysisTab>(Keys.analysisTab) ?: DEFAULTS.analysis.tab,
                 basis = enum<ClassificationBasis>(Keys.analysisBasis) ?: DEFAULTS.analysis.basis,
+            ),
+            report = ReportOptions(
+                paperSize = enum<PaperSize>(Keys.reportPaperSize),
+                values = this[Keys.reportValues] ?: report.values,
+                details = this[Keys.reportDetails] ?: report.details,
+                statistics = this[Keys.reportStatistics] ?: report.statistics,
+                distribution = this[Keys.reportDistribution] ?: report.distribution,
+                distributionBasis = enum<ClassificationBasis>(Keys.reportDistributionBasis) ?: report.distributionBasis,
+                readingsChart = this[Keys.reportReadingsChart] ?: report.readingsChart,
+                meansChart = this[Keys.reportMeansChart] ?: report.meansChart,
+                distributionChart = this[Keys.reportDistributionChart] ?: report.distributionChart,
             ),
         )
     }
@@ -119,5 +155,18 @@ class DataStoreSettingsRepository @Inject constructor(
         set(Keys.analysisTimeOfDay, s.analysis.filter.timeOfDay?.name)
         set(Keys.analysisTab, s.analysis.tab.takeIf { it != DEFAULTS.analysis.tab }?.name)
         set(Keys.analysisBasis, s.analysis.basis.takeIf { it != DEFAULTS.analysis.basis }?.name)
+        set(Keys.analysisCustomFrom, s.analysis.filter.custom?.first?.toEpochDay())
+        set(Keys.analysisCustomTo, s.analysis.filter.custom?.last?.toEpochDay())
+        val report = DEFAULTS.report
+        fun flag(value: Boolean, default: Boolean) = value.takeIf { it != default }
+        set(Keys.reportPaperSize, s.report.paperSize?.name)
+        set(Keys.reportValues, flag(s.report.values, report.values))
+        set(Keys.reportDetails, flag(s.report.details, report.details))
+        set(Keys.reportStatistics, flag(s.report.statistics, report.statistics))
+        set(Keys.reportDistribution, flag(s.report.distribution, report.distribution))
+        set(Keys.reportDistributionBasis, s.report.distributionBasis.takeIf { it != report.distributionBasis }?.name)
+        set(Keys.reportReadingsChart, flag(s.report.readingsChart, report.readingsChart))
+        set(Keys.reportMeansChart, flag(s.report.meansChart, report.meansChart))
+        set(Keys.reportDistributionChart, flag(s.report.distributionChart, report.distributionChart))
     }
 }

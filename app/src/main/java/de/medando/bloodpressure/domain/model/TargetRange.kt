@@ -20,3 +20,9 @@ val Settings.effectiveTargetRange: TargetRange
     get() = targetRange ?: guideline.defaultTargetRange
 
 fun Reading.isAboveTarget(range: TargetRange): Boolean = range.isExceededBy(systolic, diastolic)
+
+/** Systolic and diastolic target bands, up from the "low" thresholds, the lowest limits a target range may have. */
+fun TargetRange.bands(): List<IntRange> = listOf(
+    TargetRange.SYSTOLIC_LIMITS.first..maxSystolic,
+    TargetRange.DIASTOLIC_LIMITS.first..maxDiastolic,
+)

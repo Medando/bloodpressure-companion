@@ -12,4 +12,9 @@
     <color name="chart_systolic">#1E88E5</color>
     <color name="chart_diastolic">#F4511E</color>
     <color name="chart_pulse">#00897B</color>
+    <!-- PDF report (EX-1) inks, printed on white. -->
+    <color name="report_text">#1D1B20</color>
+    <color name="report_secondary">#5F5E66</color>
+    <color name="report_grid">#DDDDE1</color>
+    <color name="report_rule">#9E9EA6</color>
 </resources>

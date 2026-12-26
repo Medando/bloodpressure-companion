@@ -8,6 +8,7 @@ import de.medando.bloodpressure.di.SystemLocale
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Distribution
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
@@ -87,6 +88,9 @@ class AnalysisViewModel @Inject constructor(
         }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AnalysisUiState())
 
     fun onPeriodChange(period: Period) = updateSelection { it.copy(filter = it.filter.copy(period = period)) }
+
+    /** Selects [Period.CUSTOM] with [range]. */
+    fun onCustomPeriodChange(range: DateRange) = updateSelection { it.copy(filter = it.filter.withCustom(range)) }
 
     /** `null` is any time of day. */
     fun onTimeOfDayChange(timeOfDay: TimeOfDay?) =

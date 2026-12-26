@@ -31,6 +31,7 @@ import de.medando.bloodpressure.domain.model.GroupStatistics
 import de.medando.bloodpressure.domain.model.Statistics
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.ValueStatistics
+import de.medando.bloodpressure.domain.model.weekFrom
 import de.medando.bloodpressure.ui.chart.ChartLegend
 import de.medando.bloodpressure.ui.chart.RangeChart
 import de.medando.bloodpressure.ui.chart.RangeSeries
@@ -219,9 +220,6 @@ private fun WeekdayChart(
         )
     }
 }
-
-/** The seven days of a week starting on [first]. */
-internal fun weekFrom(first: DayOfWeek): List<DayOfWeek> = List(7) { first.plus(it.toLong()) }
 
 /** Capitalised, as standalone weekday names are lowercase in many languages. */
 internal fun DayOfWeek.shortName(locale: Locale): String =

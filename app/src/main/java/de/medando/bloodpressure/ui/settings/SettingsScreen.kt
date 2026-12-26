@@ -621,7 +621,7 @@ private fun firstDayLabel(day: DayOfWeek?, systemFirstDay: DayOfWeek, locale: Lo
     }
 
 @get:StringRes
-private val Guideline.label: Int
+internal val Guideline.label: Int
     get() = when (this) {
         Guideline.ESC_2024 -> R.string.guideline_esc_2024
         Guideline.ESH_2023 -> R.string.guideline_esh_2023

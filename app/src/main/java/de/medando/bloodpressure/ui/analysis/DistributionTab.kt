@@ -78,7 +78,7 @@ internal fun DistributionTab(
 
 /** A chip each for systolic and diastolic; tapping the only one on does nothing. */
 @Composable
-private fun BasisToggles(basis: ClassificationBasis, onBasisChange: (ClassificationBasis) -> Unit) {
+internal fun BasisToggles(basis: ClassificationBasis, onBasisChange: (ClassificationBasis) -> Unit) {
     val systolic = basis.considersSystolic
     val diastolic = basis.considersDiastolic
     Column(Modifier.fillMaxWidth()) {

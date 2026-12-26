@@ -16,6 +16,7 @@ data class Settings(
     val dateOfBirth: LocalDate? = null,
     val disclaimerAccepted: Boolean = false,
     val analysis: AnalysisSelection = AnalysisSelection(),
+    val report: ReportOptions = ReportOptions(),
 )
 
 /**

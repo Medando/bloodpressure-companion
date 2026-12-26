@@ -10,9 +10,12 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
+import de.medando.bloodpressure.domain.model.ReportOptions
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
@@ -58,9 +61,20 @@ class DataStoreSettingsRepositoryTest {
         dateOfBirth = LocalDate.of(1960, 2, 29),
         disclaimerAccepted = true,
         analysis = AnalysisSelection(
-            ReadingFilter(Period.CURRENT_WEEK, TimeOfDay.NIGHT),
+            ReadingFilter(Period.CUSTOM, TimeOfDay.NIGHT, DateRange(LocalDate.of(2026, 11, 2), LocalDate.of(2026, 11, 8))),
             AnalysisTab.DISTRIBUTION,
             ClassificationBasis.DIASTOLIC,
+        ),
+        report = ReportOptions(
+            paperSize = PaperSize.LETTER,
+            values = false,
+            details = true,
+            statistics = false,
+            distribution = false,
+            distributionBasis = ClassificationBasis.SYSTOLIC,
+            readingsChart = false,
+            meansChart = false,
+            distributionChart = false,
         ),
     )
 
@@ -96,6 +110,19 @@ class DataStoreSettingsRepositoryTest {
         assertNull(settings.dateOfBirth)
         val storedKeys = dataStore.data.first().asMap().keys.map { it.name }
         assertTrue(storedKeys.none { it in setOf("first_day_of_week", "target_systolic", "target_diastolic", "name", "date_of_birth_epoch_day") })
+    }
+
+    @Test
+    fun `a custom period without valid days falls back to the default period`() = scope.runTest {
+        dataStore.edit {
+            it[stringPreferencesKey("analysis_period")] = "CUSTOM"
+            it[longPreferencesKey("analysis_custom_from_epoch_day")] = LocalDate.of(2026, 11, 8).toEpochDay()
+            it[longPreferencesKey("analysis_custom_to_epoch_day")] = LocalDate.of(2026, 11, 2).toEpochDay()
+        }
+        assertEquals(ReadingFilter(), repository.settings.first().analysis.filter)
+
+        dataStore.edit { it.remove(longPreferencesKey("analysis_custom_to_epoch_day")) }
+        assertEquals(ReadingFilter(), repository.settings.first().analysis.filter)
     }
 
     @Test
@@ -219,10 +246,12 @@ class DataStoreSettingsRepositoryTest {
 
         assertEquals(
             mapOf(
-                "analysis_period" to "CURRENT_WEEK",
+                "analysis_period" to "CUSTOM",
                 "analysis_time_of_day" to "NIGHT",
                 "analysis_tab" to "DISTRIBUTION",
                 "analysis_basis" to "DIASTOLIC",
+                "analysis_custom_from_epoch_day" to LocalDate.of(2026, 11, 2).toEpochDay(),
+                "analysis_custom_to_epoch_day" to LocalDate.of(2026, 11, 8).toEpochDay(),
             ),
             dataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys { it.startsWith("analysis_") },
         )

@@ -34,9 +34,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.domain.model.CHART_MIN_READINGS
+import de.medando.bloodpressure.domain.model.CHART_VALUES
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.TargetRange
+import de.medando.bloodpressure.domain.model.bands
 import de.medando.bloodpressure.domain.model.isAboveTarget
+import de.medando.bloodpressure.domain.model.periodMaxima
 import de.medando.bloodpressure.ui.chart.ChartLegend
 import de.medando.bloodpressure.ui.chart.LegendKey
 import de.medando.bloodpressure.ui.chart.TimeChart
@@ -49,21 +53,6 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 import java.util.Locale
-
-/** A line needs two points. */
-internal const val CHART_MIN_READINGS = 2
-
-/** Systolic, diastolic and pulse, in the order of the chart's series. */
-private val CHART_VALUES = listOf(Reading::systolic, Reading::diastolic, Reading::pulse)
-
-/** Highest systolic, diastolic and pulse of [readings]. */
-internal fun periodMaxima(readings: List<Reading>): List<Int> = CHART_VALUES.map { readings.maxOf(it) }
-
-/** Systolic and diastolic target bands, up from the "low" thresholds, the lowest limits a target range may have. */
-internal fun TargetRange.bands(): List<IntRange> = listOf(
-    TargetRange.SYSTOLIC_LIMITS.first..maxSystolic,
-    TargetRange.DIASTOLIC_LIMITS.first..maxDiastolic,
-)
 
 /**
  * Systolic, diastolic and pulse of [readings] over time, with the target range and the period's maxima.

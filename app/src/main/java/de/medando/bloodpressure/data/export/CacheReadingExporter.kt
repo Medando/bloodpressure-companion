@@ -1,11 +1,13 @@
 package de.medando.bloodpressure.data.export
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.core.content.FileProvider
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.di.IoDispatcher
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.domain.model.ReportRequest
 import de.medando.bloodpressure.domain.repository.ExportedFile
 import de.medando.bloodpressure.domain.repository.ReadingExporter
 import de.medando.bloodpressure.ui.reading.label
@@ -35,13 +37,16 @@ class CacheReadingExporter @Inject constructor(
 
     // Locked before switching threads, so calls take turns in the order they were made.
     override suspend fun exportCsv(readings: List<Reading>): ExportedFile =
-        mutex.withLock { withContext(dispatcher) { write(readings) } }
+        mutex.withLock { withContext(dispatcher) { writeCsv(readings) } }
+
+    override suspend fun exportPdf(request: ReportRequest): ExportedFile =
+        mutex.withLock { withContext(dispatcher) { writePdf(request) } }
 
     override suspend fun clear() {
         mutex.withLock { withContext(dispatcher) { File(context.cacheDir, DIRECTORY).deleteRecursively() } }
     }
 
-    private fun write(readings: List<Reading>): ExportedFile {
+    private fun writeCsv(readings: List<Reading>): ExportedFile {
         val zone = zone.get()
         // The application's resources follow the per-app language, like the screens.
         val resources = context.resources
@@ -54,8 +59,26 @@ class CacheReadingExporter @Inject constructor(
         val content = BYTE_ORDER_MARK + readingsCsv(readings, zone, labels)
         val file = File(exportDirectory(), "blood-pressure-${LocalDate.ofInstant(clock.instant(), zone)}.csv")
         file.writeText(content)
+        return share(file, CSV)
+    }
+
+    private fun writePdf(request: ReportRequest): ExportedFile {
+        val zone = zone.get()
+        val now = clock.instant()
+        // Light colors, as the report is printed on white; the language follows the app's, like the screens.
+        val configuration = Configuration(context.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or Configuration.UI_MODE_NIGHT_NO
+        }
+        val resources = context.createConfigurationContext(configuration).resources
+        val pdf = ReportPdf(resources, configuration.locales[0], zone)
+        val file = File(exportDirectory(), "blood-pressure-report-${LocalDate.ofInstant(now, zone)}.pdf")
+        file.outputStream().buffered().use { pdf.write(request, now, it) }
+        return share(file, PDF)
+    }
+
+    private fun share(file: File, mimeType: String): ExportedFile {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        return ExportedFile(uri.toString(), CSV)
+        return ExportedFile(uri.toString(), mimeType)
     }
 
     /** Emptied first, so earlier exports don't pile up. */
@@ -69,6 +92,7 @@ class CacheReadingExporter @Inject constructor(
         /** Matches `res/xml/file_paths.xml`. */
         const val DIRECTORY = "exports"
         const val CSV = "text/csv"
+        const val PDF = "application/pdf"
         const val BYTE_ORDER_MARK = "\uFEFF"
     }
 }

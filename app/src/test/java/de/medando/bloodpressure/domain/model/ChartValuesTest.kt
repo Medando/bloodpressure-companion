@@ -1,9 +1,5 @@
-package de.medando.bloodpressure.ui.analysis
+package de.medando.bloodpressure.domain.model
 
-import de.medando.bloodpressure.domain.model.Guideline
-import de.medando.bloodpressure.domain.model.Reading
-import de.medando.bloodpressure.domain.model.TargetRange
-import de.medando.bloodpressure.domain.model.defaultTargetRange
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant

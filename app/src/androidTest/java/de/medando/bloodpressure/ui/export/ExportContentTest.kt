@@ -9,6 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -16,11 +20,14 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
+import de.medando.bloodpressure.domain.model.ReportOptions
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,6 +51,8 @@ class ExportContentTest {
     private fun count(n: Int) = compose.activity.resources.getQuantityString(R.plurals.analysis_reading_count, n, n)
     private fun menuItem(@StringRes label: Int) = compose.onNode(hasText(string(label)) and hasAnyAncestor(isPopup()))
     private fun exportButton() = compose.onNode(hasText(string(R.string.action_export_csv)) and hasClickAction())
+    private fun pdfButton() = compose.onNode(hasText(string(R.string.action_export_pdf)) and hasClickAction())
+    private fun option(@StringRes label: Int) = compose.onNode(hasText(string(label)) and hasClickAction())
 
     private var uiState by mutableStateOf(ExportUiState())
 
@@ -62,7 +71,14 @@ class ExportContentTest {
                         events += "time of day $it"
                         uiState = uiState.copy(filter = uiState.filter.copy(timeOfDay = it))
                     },
+                    onCustomPeriodChange = { events += "custom $it" },
+                    onReportOptionsChange = { transform ->
+                        val options = transform(uiState.report)
+                        events += "options $options"
+                        uiState = uiState.copy(report = options, paperSize = options.paperSize ?: uiState.paperSize)
+                    },
                     onExportCsv = { events += "export csv" },
+                    onExportPdf = { events += "export pdf" },
                     onFailureShown = {
                         events += "failure shown"
                         uiState = uiState.copy(isFailed = false)
@@ -97,6 +113,80 @@ class ExportContentTest {
     }
 
     @Test
+    fun showsPdfReportWithStoredOptions() {
+        setContent(loaded.copy(readings = readings(3), report = ReportOptions(details = true), paperSize = PaperSize.LETTER))
+
+        compose.onNodeWithText(string(R.string.export_pdf_title)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(string(R.string.paper_size_letter)).assertIsSelected()
+        compose.onNodeWithText(string(R.string.paper_size_a4)).assertIsNotSelected()
+        listOf(
+            R.string.report_values, R.string.report_details, R.string.report_statistics, R.string.report_distribution,
+            R.string.report_readings_chart, R.string.report_means_chart, R.string.report_distribution_chart,
+        ).forEach { option(it).assertIsOn() }
+        compose.onNodeWithText(string(R.string.distribution_basis)).assertExists()
+        pdfButton().performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun forwardsReportOptionChanges() {
+        setContent(loaded.copy(readings = readings(1)))
+
+        compose.onNodeWithText(string(R.string.paper_size_letter)).performScrollTo().performClick()
+        option(R.string.report_details).performScrollTo().performClick()
+        option(R.string.report_means_chart).performScrollTo().performClick()
+
+        assertEquals(
+            listOf(
+                "options ${ReportOptions(paperSize = PaperSize.LETTER)}",
+                "options ${ReportOptions(paperSize = PaperSize.LETTER, details = true)}",
+                "options ${ReportOptions(paperSize = PaperSize.LETTER, details = true, meansChart = false)}",
+            ),
+            events,
+        )
+        option(R.string.report_means_chart).assertIsOff()
+    }
+
+    @Test
+    fun detailsNeedTheValuesTable() {
+        setContent(loaded.copy(readings = readings(1), report = ReportOptions(values = false)))
+
+        option(R.string.report_details).performScrollTo().assertIsNotEnabled()
+    }
+
+    @Test
+    fun basisIsOfferedOnlyWithTheDistribution() {
+        setContent(loaded.copy(readings = readings(1), report = ReportOptions(distribution = false, distributionChart = false)))
+
+        compose.onNodeWithText(string(R.string.distribution_basis)).assertDoesNotExist()
+    }
+
+    @Test
+    fun reportWithoutContentExplainsAndDisablesExport() {
+        val none = ReportOptions(
+            values = false,
+            statistics = false,
+            distribution = false,
+            readingsChart = false,
+            meansChart = false,
+            distributionChart = false,
+        )
+        setContent(loaded.copy(readings = readings(1), report = none))
+
+        compose.onNodeWithText(string(R.string.export_content_empty)).performScrollTo().assertIsDisplayed()
+        pdfButton().performScrollTo().assertIsNotEnabled()
+        exportButton().assertIsEnabled()
+    }
+
+    @Test
+    fun forwardsPdfExport() {
+        setContent(loaded.copy(readings = readings(1)))
+
+        pdfButton().performScrollTo().performClick()
+
+        assertEquals(listOf("export pdf"), events)
+    }
+
+    @Test
     fun forwardsFilterChanges() {
         setContent(loaded)
 
@@ -126,6 +216,7 @@ class ExportContentTest {
         compose.onNodeWithText(count(0)).assertExists()
         compose.onNodeWithText(string(R.string.statistics_empty_text)).assertIsDisplayed()
         exportButton().assertIsNotEnabled()
+        pdfButton().assertIsNotEnabled()
     }
 
     @Test
@@ -133,6 +224,7 @@ class ExportContentTest {
         setContent(loaded.copy(readings = readings(1), isExporting = true))
 
         exportButton().assertIsNotEnabled()
+        pdfButton().assertIsNotEnabled()
     }
 
     @Test

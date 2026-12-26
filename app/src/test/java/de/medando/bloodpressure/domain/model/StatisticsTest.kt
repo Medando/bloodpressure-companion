@@ -156,4 +156,17 @@ class StatisticsTest {
         assertEquals(mapOf(DayOfWeek.SUNDAY to 4), stats.byWeekday.mapValues { it.value.count })
         assertEquals(4, stats.byTimeOfDay.getValue(TimeOfDay.NIGHT).count)
     }
+
+    @Test
+    fun `week starts on the given day`() {
+        assertEquals(DayOfWeek.entries, weekFrom(DayOfWeek.MONDAY))
+        assertEquals(
+            listOf(
+                DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY,
+                DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY,
+            ),
+            weekFrom(DayOfWeek.SUNDAY),
+        )
+        assertEquals(DayOfWeek.FRIDAY, weekFrom(DayOfWeek.SATURDAY).last())
+    }
 }

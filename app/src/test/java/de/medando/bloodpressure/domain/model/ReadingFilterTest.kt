@@ -218,4 +218,22 @@ class ReadingFilterTest {
         assertEquals(ReadingFilter(Period.LAST_30_DAYS, null), ReadingFilter())
         assertEquals(AnalysisTab.CHART, AnalysisSelection().tab)
     }
+
+    @Test
+    fun `custom period covers its days, whatever today is`() {
+        val filter = ReadingFilter(timeOfDay = TimeOfDay.MORNING).withCustom(range("2026-11-02", "2026-11-08"))
+        assertEquals(Period.CUSTOM, filter.period)
+        assertEquals(range("2026-11-02", "2026-11-08"), filter.dates(date("2026-12-25"), DayOfWeek.MONDAY))
+        assertTrue(filter.matches(readingAt("2026-11-02T07:00"), "2026-12-25"))
+        assertTrue(filter.matches(readingAt("2026-11-08T07:00"), "2026-12-25"))
+        assertFalse(filter.matches(readingAt("2026-11-09T07:00"), "2026-12-25"))
+        assertFalse(filter.matches(readingAt("2026-11-08T12:00"), "2026-12-25"))
+    }
+
+    @Test
+    fun `custom days are ignored while another period is selected`() {
+        val filter = ReadingFilter(Period.TODAY, custom = range("2026-11-02", "2026-11-08"))
+        assertEquals(range("2026-11-28", "2026-11-28"), filter.dates(date("2026-11-28"), DayOfWeek.MONDAY))
+        assertFalse(filter.matches(readingAt("2026-11-02T07:00"), "2026-11-28"))
+    }
 }

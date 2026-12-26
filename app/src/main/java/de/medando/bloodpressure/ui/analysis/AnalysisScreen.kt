@@ -31,7 +31,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.AnalysisTab
+import de.medando.bloodpressure.domain.model.CHART_MIN_READINGS
 import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.TimeOfDay
 
@@ -43,6 +45,7 @@ fun AnalysisScreen(viewModel: AnalysisViewModel = hiltViewModel()) {
         uiState = uiState,
         onPeriodChange = viewModel::onPeriodChange,
         onTimeOfDayChange = viewModel::onTimeOfDayChange,
+        onCustomPeriodChange = viewModel::onCustomPeriodChange,
         onTabChange = viewModel::onTabChange,
         onBasisChange = viewModel::onBasisChange,
     )
@@ -54,6 +57,7 @@ fun AnalysisContent(
     uiState: AnalysisUiState,
     onPeriodChange: (Period) -> Unit,
     onTimeOfDayChange: (TimeOfDay?) -> Unit,
+    onCustomPeriodChange: (DateRange) -> Unit,
     onTabChange: (AnalysisTab) -> Unit,
     onBasisChange: (ClassificationBasis) -> Unit,
     modifier: Modifier = Modifier,
@@ -85,7 +89,7 @@ fun AnalysisContent(
                 .consumeWindowInsets(innerPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            ReadingFilterFields(selection.filter, onPeriodChange, onTimeOfDayChange)
+            ReadingFilterFields(selection.filter, onPeriodChange, onTimeOfDayChange, onCustomPeriodChange)
             AnalysisTabs(selection.tab, onTabChange)
             Text(
                 text = uiState.readings.size.let { pluralStringResource(R.plurals.analysis_reading_count, it, it) },
@@ -110,7 +114,7 @@ fun AnalysisContent(
         }
         val selectionLabel = stringResource(
             R.string.analysis_selection,
-            stringResource(selection.filter.period.label),
+            periodText(selection.filter),
             stringResource(selection.filter.timeOfDay.label),
         )
         when (fullScreen) {

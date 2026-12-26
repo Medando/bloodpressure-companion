@@ -6,11 +6,18 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import de.medando.bloodpressure.di.DefaultDispatcher
 import de.medando.bloodpressure.di.SystemLocale
+import de.medando.bloodpressure.domain.model.DateRange
+import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
+import de.medando.bloodpressure.domain.model.ReportOptions
+import de.medando.bloodpressure.domain.model.ReportRequest
+import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
+import de.medando.bloodpressure.domain.model.systemPaperSize
 import de.medando.bloodpressure.domain.repository.ExportedFile
 import de.medando.bloodpressure.domain.repository.ReadingExporter
 import de.medando.bloodpressure.domain.repository.ReadingRepository
@@ -21,12 +28,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.IOException
 import java.time.Clock
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Locale
@@ -37,6 +46,9 @@ data class ExportUiState(
     val filter: ReadingFilter = ReadingFilter(),
     /** The readings [filter] covers, newest first. */
     val readings: List<Reading> = emptyList(),
+    val report: ReportOptions = ReportOptions(),
+    /** The stored paper size, else the locale's. */
+    val paperSize: PaperSize = PaperSize.A4,
     /** False until the readings arrive, so an empty selection doesn't flash. */
     val isLoaded: Boolean = false,
     val isExporting: Boolean = false,
@@ -45,7 +57,20 @@ data class ExportUiState(
     val isFailed: Boolean = false,
 ) {
     val canExport: Boolean get() = isLoaded && readings.isNotEmpty() && !isExporting
+
+    /** A report needs some content besides its header. */
+    val canExportPdf: Boolean get() = canExport && report.hasContent
 }
+
+/** The readings selected and what a report about them needs. */
+private data class Selection(
+    val filter: ReadingFilter,
+    val readings: List<Reading>,
+    val settings: Settings,
+    val firstDayOfWeek: DayOfWeek,
+    val dates: DateRange?,
+    val paperSize: PaperSize,
+)
 
 private data class ExportProgress(
     val isExporting: Boolean = false,
@@ -57,7 +82,7 @@ private data class ExportProgress(
 @HiltViewModel
 class ExportViewModel @Inject constructor(
     private val savedStateHandle: SavedStateHandle,
-    settings: SettingsRepository,
+    private val settings: SettingsRepository,
     readings: ReadingRepository,
     private val exporter: ReadingExporter,
     clock: Clock,
@@ -69,8 +94,12 @@ class ExportViewModel @Inject constructor(
     private val filter = combine(
         savedStateHandle.getStateFlow(KEY_PERIOD, ReadingFilter().period),
         savedStateHandle.getStateFlow<TimeOfDay?>(KEY_TIME_OF_DAY, null),
-        ::ReadingFilter,
-    )
+        savedStateHandle.getStateFlow<Long?>(KEY_CUSTOM_FROM, null),
+        savedStateHandle.getStateFlow<Long?>(KEY_CUSTOM_TO, null),
+    ) { period, timeOfDay, from, to ->
+        val custom = if (from != null && to != null) DateRange(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to)) else null
+        ReadingFilter(period, timeOfDay, custom)
+    }
 
     private val progress = MutableStateFlow(ExportProgress())
 
@@ -81,20 +110,29 @@ class ExportViewModel @Inject constructor(
     private val selected =
         combine(filter, settings.settings, readings.observeAll(), dayChanges(clock, zone)) { filter, settings, all, _ ->
             val zone = zone.get()
-            val matches = filter.matcher(
-                today = LocalDate.ofInstant(clock.instant(), zone),
-                zone = zone,
-                firstDayOfWeek = settings.firstDayOfWeek ?: systemFirstDayOfWeek(locale.get()),
-                timesOfDay = settings.timesOfDay,
+            val locale = locale.get()
+            val today = LocalDate.ofInstant(clock.instant(), zone)
+            val firstDayOfWeek = settings.firstDayOfWeek ?: systemFirstDayOfWeek(locale)
+            val matches = filter.matcher(today, zone, firstDayOfWeek, settings.timesOfDay)
+            Selection(
+                filter = filter,
+                readings = all.filter(matches),
+                settings = settings,
+                firstDayOfWeek = firstDayOfWeek,
+                dates = filter.dates(today, firstDayOfWeek),
+                paperSize = settings.report.paperSize ?: systemPaperSize(locale),
             )
-            filter to all.filter(matches)
         }.flowOn(dispatcher)
 
+    private val selection = selected.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val uiState: StateFlow<ExportUiState> =
-        combine(selected, progress) { (filter, readings), progress ->
+        combine(selection.filterNotNull(), progress) { selection, progress ->
             ExportUiState(
-                filter = filter,
-                readings = readings,
+                filter = selection.filter,
+                readings = selection.readings,
+                report = selection.settings.report,
+                paperSize = selection.paperSize,
                 isLoaded = true,
                 isExporting = progress.isExporting,
                 share = progress.share,
@@ -109,6 +147,18 @@ class ExportViewModel @Inject constructor(
     /** `null` is any time of day. */
     fun onTimeOfDayChange(timeOfDay: TimeOfDay?) {
         savedStateHandle[KEY_TIME_OF_DAY] = timeOfDay
+    }
+
+    /** Selects [Period.CUSTOM] with [range]. */
+    fun onCustomPeriodChange(range: DateRange) {
+        savedStateHandle[KEY_CUSTOM_FROM] = range.first.toEpochDay()
+        savedStateHandle[KEY_CUSTOM_TO] = range.last.toEpochDay()
+        savedStateHandle[KEY_PERIOD] = Period.CUSTOM
+    }
+
+    /** Applied to the stored options, so quick changes in a row all count. */
+    fun onReportOptionsChange(transform: (ReportOptions) -> ReportOptions) {
+        viewModelScope.launch { settings.update { it.copy(report = transform(it.report)) } }
     }
 
     /**
@@ -130,13 +180,41 @@ class ExportViewModel @Inject constructor(
 
     /** Exports the readings shown, then offers the file through [ExportUiState.share]. */
     fun onExportCsv() {
-        val state = uiState.value
-        if (!state.canExport || progress.value.isExporting) return
+        if (uiState.value.canExport) export { exporter.exportCsv(it.readings) }
+    }
+
+    /** Writes a report of the readings shown, then offers the file through [ExportUiState.share]. */
+    fun onExportPdf(is24Hour: Boolean) {
+        if (!uiState.value.canExportPdf) return
+        export { selection ->
+            val settings = selection.settings
+            exporter.exportPdf(
+                ReportRequest(
+                    readings = selection.readings,
+                    filter = selection.filter,
+                    dates = selection.dates,
+                    options = settings.report,
+                    paperSize = selection.paperSize,
+                    name = settings.name,
+                    dateOfBirth = settings.dateOfBirth,
+                    guideline = settings.guideline,
+                    targetRange = settings.effectiveTargetRange,
+                    timesOfDay = settings.timesOfDay,
+                    firstDayOfWeek = selection.firstDayOfWeek,
+                    is24Hour = is24Hour,
+                ),
+            )
+        }
+    }
+
+    private fun export(write: suspend (Selection) -> ExportedFile) {
+        val selection = selection.value
+        if (selection == null || progress.value.isExporting) return
         val startedIn = visit
         progress.value = ExportProgress(isExporting = true)
         viewModelScope.launch {
             val result = try {
-                Result.success(exporter.exportCsv(state.readings))
+                Result.success(write(selection))
             } catch (e: IOException) {
                 Result.failure(e)
             }
@@ -157,5 +235,7 @@ class ExportViewModel @Inject constructor(
     private companion object {
         const val KEY_PERIOD = "period"
         const val KEY_TIME_OF_DAY = "timeOfDay"
+        const val KEY_CUSTOM_FROM = "customFrom"
+        const val KEY_CUSTOM_TO = "customTo"
     }
 }

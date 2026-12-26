@@ -1,12 +1,19 @@
 package de.medando.bloodpressure.ui.export
 
 import androidx.lifecycle.SavedStateHandle
+import de.medando.bloodpressure.domain.model.ClassificationBasis
+import de.medando.bloodpressure.domain.model.DateRange
+import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReadingFilter
+import de.medando.bloodpressure.domain.model.ReportOptions
+import de.medando.bloodpressure.domain.model.ReportRequest
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
+import de.medando.bloodpressure.domain.model.defaultTargetRange
 import de.medando.bloodpressure.domain.repository.ExportedFile
 import de.medando.bloodpressure.domain.repository.ReadingExporter
 import de.medando.bloodpressure.domain.repository.ReadingRepository
@@ -36,6 +43,7 @@ import java.io.IOException
 import java.time.Clock
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
@@ -67,6 +75,12 @@ class ExportViewModelTest {
         var result: suspend () -> ExportedFile = { FILE }
         override suspend fun exportCsv(readings: List<Reading>): ExportedFile {
             exported += readings
+            return result()
+        }
+
+        val reports = mutableListOf<ReportRequest>()
+        override suspend fun exportPdf(request: ReportRequest): ExportedFile {
+            reports += request
             return result()
         }
 
@@ -102,8 +116,10 @@ class ExportViewModelTest {
     private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: ExportViewModel
 
+    private var locale = Locale.GERMANY
+
     private fun newViewModel(handle: SavedStateHandle = savedStateHandle) = ExportViewModel(
-        handle, settings, readings, exporter, VirtualClock(at("2026-11-28T22:00")), { zone }, { Locale.GERMANY },
+        handle, settings, readings, exporter, VirtualClock(at("2026-11-28T22:00")), { zone }, { locale },
         dispatcher,
     )
 
@@ -299,6 +315,125 @@ class ExportViewModelTest {
 
         assertFalse(state.isFailed)
         assertFalse(state.isExporting)
+    }
+
+    @Test
+    fun `custom period selects its days and survives process death`() = test {
+        val days = DateRange(LocalDate.parse("2026-11-22"), LocalDate.parse("2026-11-27"))
+        viewModel.onCustomPeriodChange(days)
+
+        assertEquals(ReadingFilter(Period.CUSTOM, custom = days), state.filter)
+        assertEquals(listOf(sunday), state.readings)
+
+        viewModel = newViewModel(SavedStateHandle(savedStateHandle.keys().associateWith { savedStateHandle[it] }))
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        assertEquals(ReadingFilter(Period.CUSTOM, custom = days), state.filter)
+
+        // The days stay for the picker while another period is selected.
+        viewModel.onPeriodChange(Period.ALL)
+        assertEquals(ReadingFilter(Period.ALL, custom = days), state.filter)
+        assertEquals(4, state.readings.size)
+    }
+
+    @Test
+    fun `report options come from the settings, the paper size from the locale until chosen`() = test {
+        assertEquals(ReportOptions(), state.report)
+        assertEquals(PaperSize.A4, state.paperSize)
+
+        locale = Locale.US
+        viewModel = newViewModel()
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        assertEquals(PaperSize.LETTER, state.paperSize)
+
+        viewModel.onReportOptionsChange { it.copy(paperSize = PaperSize.A4, details = true) }
+        assertEquals(ReportOptions(paperSize = PaperSize.A4, details = true), settings.settings.value.report)
+        assertEquals(PaperSize.A4, state.paperSize)
+        assertTrue(state.report.details)
+    }
+
+    @Test
+    fun `report option changes apply to the stored options, not to those shown`() = test {
+        val shown = state.report
+        settings.update { it.copy(report = it.report.copy(details = true)) }
+        viewModel.onReportOptionsChange { it.copy(meansChart = false) }
+
+        assertEquals(shown.copy(details = true, meansChart = false), settings.settings.value.report)
+    }
+
+    @Test
+    fun `exports a report of the selected readings and offers the file once`() = test {
+        val options = ReportOptions(details = true, distributionBasis = ClassificationBasis.SYSTOLIC)
+        settings.update {
+            it.copy(
+                name = "Ada",
+                dateOfBirth = LocalDate.parse("1960-02-29"),
+                guideline = Guideline.ESH_2023,
+                firstDayOfWeek = DayOfWeek.SUNDAY,
+                report = options,
+            )
+        }
+        viewModel.onTimeOfDayChange(TimeOfDay.MORNING)
+
+        viewModel.onExportPdf(is24Hour = true)
+
+        assertEquals(
+            listOf(
+                ReportRequest(
+                    readings = listOf(thisMorning, sunday),
+                    filter = ReadingFilter(Period.LAST_30_DAYS, TimeOfDay.MORNING),
+                    dates = DateRange(LocalDate.parse("2026-10-30"), LocalDate.parse("2026-11-28")),
+                    options = options,
+                    paperSize = PaperSize.A4,
+                    name = "Ada",
+                    dateOfBirth = LocalDate.parse("1960-02-29"),
+                    guideline = Guideline.ESH_2023,
+                    targetRange = Guideline.ESH_2023.defaultTargetRange,
+                    timesOfDay = TimesOfDay(),
+                    firstDayOfWeek = DayOfWeek.SUNDAY,
+                    is24Hour = true,
+                ),
+            ),
+            exporter.reports,
+        )
+        assertEquals(FILE, state.share)
+        viewModel.onShared()
+        assertNull(state.share)
+    }
+
+    @Test
+    fun `does not export a report without content`() = test {
+        settings.update {
+            it.copy(
+                report = ReportOptions(
+                    values = false,
+                    statistics = false,
+                    distribution = false,
+                    readingsChart = false,
+                    meansChart = false,
+                    distributionChart = false,
+                ),
+            )
+        }
+        assertTrue(state.canExport)
+        assertFalse(state.canExportPdf)
+
+        viewModel.onExportPdf(is24Hour = true)
+
+        assertTrue(exporter.reports.isEmpty())
+    }
+
+    @Test
+    fun `cannot export a report while a csv is written`() = test {
+        val done = CompletableDeferred<ExportedFile>()
+        exporter.result = { done.await() }
+
+        viewModel.onExportCsv()
+        assertFalse(state.canExportPdf)
+        viewModel.onExportPdf(is24Hour = true)
+
+        done.complete(FILE)
+        assertTrue(exporter.reports.isEmpty())
+        assertTrue(state.canExportPdf)
     }
 
     private companion object {
