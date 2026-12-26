@@ -2,7 +2,7 @@ package de.medando.bloodpressure.domain.model
 
 import de.medando.bloodpressure.domain.model.ClassificationBasis.DIASTOLIC
 import de.medando.bloodpressure.domain.model.ClassificationBasis.SYSTOLIC
-import de.medando.bloodpressure.domain.model.Guideline.ACC_AHA_2017
+import de.medando.bloodpressure.domain.model.Guideline.AHA_ACC_2025
 import de.medando.bloodpressure.domain.model.Guideline.ESC_2024
 import de.medando.bloodpressure.domain.model.Guideline.ESH_2023
 import org.junit.Assert.assertEquals
@@ -18,12 +18,12 @@ class TargetRangeTest {
     fun `default is the upper normal bound of each guideline`() {
         assertEquals(TargetRange(119, 69), ESC_2024.defaultTargetRange)
         assertEquals(TargetRange(129, 84), ESH_2023.defaultTargetRange)
-        assertEquals(TargetRange(119, 79), ACC_AHA_2017.defaultTargetRange)
+        assertEquals(TargetRange(119, 79), AHA_ACC_2025.defaultTargetRange)
     }
 
     @Test
     fun `default limits are the last normal values on each axis`() {
-        val normal = mapOf(ESC_2024 to Category.NON_ELEVATED, ESH_2023 to Category.NORMAL, ACC_AHA_2017 to Category.NORMAL)
+        val normal = mapOf(ESC_2024 to Category.NON_ELEVATED, ESH_2023 to Category.NORMAL, AHA_ACC_2025 to Category.NORMAL)
         Guideline.entries.forEach { guideline ->
             val range = guideline.defaultTargetRange
             val expected = normal.getValue(guideline)

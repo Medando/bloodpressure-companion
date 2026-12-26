@@ -330,7 +330,7 @@ private fun skeletonFormatter(skeleton: String, locale: Locale): (LocalDateTime)
 
 /**
  * Bands group categories of similar severity, so a guideline's steps stay distinguishable: e.g. ESH grade 1
- * and ACC/AHA stage 1 share one, though their thresholds differ.
+ * and AHA/ACC stage 1 share one, though their thresholds differ.
  */
 @get:ColorRes
 internal val Category.band: Int
@@ -340,5 +340,5 @@ internal val Category.band: Int
         Category.ELEVATED, Category.HIGH_NORMAL -> R.color.category_elevated
         Category.GRADE_1, Category.STAGE_1 -> R.color.category_raised
         Category.HYPERTENSION, Category.GRADE_2, Category.STAGE_2 -> R.color.category_high
-        Category.GRADE_3, Category.CRISIS -> R.color.category_severe
+        Category.GRADE_3, Category.SEVERE -> R.color.category_severe
     }

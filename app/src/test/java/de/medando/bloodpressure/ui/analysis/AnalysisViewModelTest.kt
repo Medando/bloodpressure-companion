@@ -273,7 +273,7 @@ class AnalysisViewModelTest {
         settings.update { it.copy(targetRange = TargetRange(135, 85)) }
         assertEquals(TargetRange(135, 85), state.targetRange)
 
-        settings.update { it.copy(guideline = Guideline.ACC_AHA_2017) }
+        settings.update { it.copy(guideline = Guideline.AHA_ACC_2025) }
         assertEquals(TargetRange(135, 85), state.targetRange)
     }
 

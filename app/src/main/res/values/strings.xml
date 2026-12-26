@@ -34,7 +34,7 @@
     <string name="category_name_grade_3">Grade 3 hypertension</string>
     <string name="category_name_stage_1">Stage 1 hypertension</string>
     <string name="category_name_stage_2">Stage 2 hypertension</string>
-    <string name="category_name_crisis">Hypertensive crisis</string>
+    <string name="category_name_severe">Severe hypertension</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_add_reading">Add reading</string>
@@ -128,7 +128,7 @@
     <string name="settings_guideline">Guideline</string>
     <string name="guideline_esc_2024" translatable="false">ESC 2024</string>
     <string name="guideline_esh_2023" translatable="false">ESH 2023</string>
-    <string name="guideline_acc_aha_2017" translatable="false">ACC/AHA 2017</string>
+    <string name="guideline_aha_acc_2025" translatable="false">AHA/ACC 2025</string>
     <string name="settings_target_range">Target range</string>
     <string name="settings_target_range_value">Up to %1$d/%2$d mmHg</string>
     <string name="settings_target_range_value_default">Up to %1$d/%2$d mmHg (guideline default)</string>

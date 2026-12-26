@@ -82,7 +82,7 @@ class ReadingDetailContentTest {
 
     @Test
     fun showsAllDetails() {
-        setContent(loaded(full, Category.CRISIS))
+        setContent(loaded(full, Category.SEVERE))
 
         assertShown(
             string(
@@ -92,7 +92,7 @@ class ReadingDetailContentTest {
             ),
         )
         assertShown(string(R.string.reading_detail_pressure, 182, 95))
-        assertShown(string(R.string.category_name_crisis))
+        assertShown(string(R.string.category_name_severe))
         assertShown(string(R.string.readings_pulse, 64))
         assertShown(string(R.string.field_pulse_pressure))
         assertShown(string(R.string.reading_detail_mmhg, 87))
@@ -106,7 +106,7 @@ class ReadingDetailContentTest {
 
     @Test
     fun marksAReadingAboveTarget() {
-        setContent(loaded(full, Category.CRISIS, isAboveTarget = true))
+        setContent(loaded(full, Category.SEVERE, isAboveTarget = true))
 
         assertShown(string(R.string.readings_above_target))
     }
@@ -124,7 +124,7 @@ class ReadingDetailContentTest {
 
     @Test
     fun isBandedByCategory() {
-        setContent(loaded(full, Category.CRISIS))
+        setContent(loaded(full, Category.SEVERE))
 
         val root = compose.onRoot()
         assertTrue(root.hasPixel(color(R.color.category_severe)))
@@ -143,7 +143,7 @@ class ReadingDetailContentTest {
 
     @Test
     fun editButtonForwardsClick() {
-        setContent(loaded(full, Category.CRISIS))
+        setContent(loaded(full, Category.SEVERE))
 
         compose.onNodeWithContentDescription(string(R.string.action_edit_reading)).performClick()
 
@@ -153,7 +153,7 @@ class ReadingDetailContentTest {
 
     @Test
     fun backButtonForwardsClick() {
-        setContent(loaded(full, Category.CRISIS))
+        setContent(loaded(full, Category.SEVERE))
 
         compose.onNodeWithContentDescription(string(R.string.action_back)).performClick()
 
@@ -162,7 +162,7 @@ class ReadingDetailContentTest {
 
     @Test
     fun deleteForwardsClickWithoutConfirmation() {
-        setContent(loaded(full, Category.CRISIS))
+        setContent(loaded(full, Category.SEVERE))
 
         compose.onNodeWithContentDescription(string(R.string.action_delete_reading)).performClick()
 

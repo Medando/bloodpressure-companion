@@ -31,4 +31,4 @@ fun systemFirstDayOfWeek(locale: Locale): DayOfWeek =
 internal fun dayOfFw(fw: String): DayOfWeek? =
     DayOfWeek.entries.firstOrNull { it.name.take(3).equals(fw, ignoreCase = true) }
 
-enum class Guideline { ESC_2024, ESH_2023, ACC_AHA_2017 }
+enum class Guideline { ESC_2024, ESH_2023, AHA_ACC_2025 }

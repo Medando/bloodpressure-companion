@@ -1,6 +1,5 @@
 package de.medando.bloodpressure.domain.model
 
-import de.medando.bloodpressure.domain.model.Category.CRISIS
 import de.medando.bloodpressure.domain.model.Category.ELEVATED
 import de.medando.bloodpressure.domain.model.Category.GRADE_1
 import de.medando.bloodpressure.domain.model.Category.GRADE_2
@@ -11,12 +10,13 @@ import de.medando.bloodpressure.domain.model.Category.LOW
 import de.medando.bloodpressure.domain.model.Category.NON_ELEVATED
 import de.medando.bloodpressure.domain.model.Category.NORMAL
 import de.medando.bloodpressure.domain.model.Category.OPTIMAL
+import de.medando.bloodpressure.domain.model.Category.SEVERE
 import de.medando.bloodpressure.domain.model.Category.STAGE_1
 import de.medando.bloodpressure.domain.model.Category.STAGE_2
 import de.medando.bloodpressure.domain.model.ClassificationBasis.BOTH
 import de.medando.bloodpressure.domain.model.ClassificationBasis.DIASTOLIC
 import de.medando.bloodpressure.domain.model.ClassificationBasis.SYSTOLIC
-import de.medando.bloodpressure.domain.model.Guideline.ACC_AHA_2017
+import de.medando.bloodpressure.domain.model.Guideline.AHA_ACC_2025
 import de.medando.bloodpressure.domain.model.Guideline.ESC_2024
 import de.medando.bloodpressure.domain.model.Guideline.ESH_2023
 import org.junit.Assert.assertEquals
@@ -52,7 +52,7 @@ class DistributionTest {
         listOf(
             ESC_2024 to listOf(LOW, NON_ELEVATED, ELEVATED, HYPERTENSION),
             ESH_2023 to listOf(LOW, OPTIMAL, NORMAL, HIGH_NORMAL, GRADE_1, GRADE_2, GRADE_3),
-            ACC_AHA_2017 to listOf(LOW, NORMAL, ELEVATED, STAGE_1, STAGE_2, CRISIS),
+            AHA_ACC_2025 to listOf(LOW, NORMAL, ELEVATED, STAGE_1, STAGE_2, SEVERE),
         ).forEach { (guideline, categories) ->
             val distribution = Distribution.of(listOf(reading(125, 82)), guideline, BOTH)
 
@@ -95,12 +95,12 @@ class DistributionTest {
             Distribution.of(readings, ESH_2023, BOTH).counts(),
         )
         assertEquals(
-            mapOf(LOW to 1, NORMAL to 0, ELEVATED to 0, STAGE_1 to 1, STAGE_2 to 1, CRISIS to 1),
-            Distribution.of(readings, ACC_AHA_2017, BOTH).counts(),
+            mapOf(LOW to 1, NORMAL to 0, ELEVATED to 0, STAGE_1 to 1, STAGE_2 to 1, SEVERE to 1),
+            Distribution.of(readings, AHA_ACC_2025, BOTH).counts(),
         )
         assertEquals(
-            mapOf(LOW to 1, NORMAL to 0, ELEVATED to 1, STAGE_1 to 0, STAGE_2 to 1, CRISIS to 1),
-            Distribution.of(readings, ACC_AHA_2017, SYSTOLIC).counts(),
+            mapOf(LOW to 1, NORMAL to 0, ELEVATED to 1, STAGE_1 to 0, STAGE_2 to 1, SEVERE to 1),
+            Distribution.of(readings, AHA_ACC_2025, SYSTOLIC).counts(),
         )
     }
 

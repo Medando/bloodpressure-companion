@@ -1,6 +1,5 @@
 package de.medando.bloodpressure.domain.model
 
-import de.medando.bloodpressure.domain.model.Category.CRISIS
 import de.medando.bloodpressure.domain.model.Category.ELEVATED
 import de.medando.bloodpressure.domain.model.Category.GRADE_1
 import de.medando.bloodpressure.domain.model.Category.GRADE_2
@@ -11,11 +10,12 @@ import de.medando.bloodpressure.domain.model.Category.LOW
 import de.medando.bloodpressure.domain.model.Category.NON_ELEVATED
 import de.medando.bloodpressure.domain.model.Category.NORMAL
 import de.medando.bloodpressure.domain.model.Category.OPTIMAL
+import de.medando.bloodpressure.domain.model.Category.SEVERE
 import de.medando.bloodpressure.domain.model.Category.STAGE_1
 import de.medando.bloodpressure.domain.model.Category.STAGE_2
 import de.medando.bloodpressure.domain.model.ClassificationBasis.DIASTOLIC
 import de.medando.bloodpressure.domain.model.ClassificationBasis.SYSTOLIC
-import de.medando.bloodpressure.domain.model.Guideline.ACC_AHA_2017
+import de.medando.bloodpressure.domain.model.Guideline.AHA_ACC_2025
 import de.medando.bloodpressure.domain.model.Guideline.ESC_2024
 import de.medando.bloodpressure.domain.model.Guideline.ESH_2023
 import org.junit.Assert.assertEquals
@@ -49,15 +49,15 @@ class ClassificationTest {
     )
 
     @Test
-    fun `ACC AHA 2017 systolic boundaries`() = ACC_AHA_2017.assertSystolic(
+    fun `AHA ACC 2025 systolic boundaries`() = AHA_ACC_2025.assertSystolic(
         89 to LOW, 90 to NORMAL, 119 to NORMAL, 120 to ELEVATED, 129 to ELEVATED, 130 to STAGE_1,
-        139 to STAGE_1, 140 to STAGE_2, 180 to STAGE_2, 181 to CRISIS,
+        139 to STAGE_1, 140 to STAGE_2, 180 to STAGE_2, 181 to SEVERE,
     )
 
     @Test
-    fun `ACC AHA 2017 diastolic boundaries, elevated is systolic only`() = ACC_AHA_2017.assertDiastolic(
+    fun `AHA ACC 2025 diastolic boundaries, elevated is systolic only`() = AHA_ACC_2025.assertDiastolic(
         59 to LOW, 60 to NORMAL, 79 to NORMAL, 80 to STAGE_1, 89 to STAGE_1, 90 to STAGE_2,
-        120 to STAGE_2, 121 to CRISIS,
+        120 to STAGE_2, 121 to SEVERE,
     )
 
     @Test
@@ -67,10 +67,10 @@ class ClassificationTest {
         assertEquals(NORMAL, ESH_2023.categorize(125, 70))
         assertEquals(GRADE_3, ESH_2023.categorize(150, 112))
         assertEquals(GRADE_2, ESH_2023.categorize(165, 85))
-        assertEquals(STAGE_1, ACC_AHA_2017.categorize(125, 80))
-        assertEquals(ELEVATED, ACC_AHA_2017.categorize(125, 79))
-        assertEquals(CRISIS, ACC_AHA_2017.categorize(150, 121))
-        assertEquals(CRISIS, ACC_AHA_2017.categorize(181, 70))
+        assertEquals(STAGE_1, AHA_ACC_2025.categorize(125, 80))
+        assertEquals(ELEVATED, AHA_ACC_2025.categorize(125, 79))
+        assertEquals(SEVERE, AHA_ACC_2025.categorize(150, 121))
+        assertEquals(SEVERE, AHA_ACC_2025.categorize(181, 70))
     }
 
     @Test
@@ -79,8 +79,8 @@ class ClassificationTest {
         assertEquals(LOW, ESC_2024.categorize(110, 55))
         assertEquals(LOW, ESH_2023.categorize(85, 84))
         assertEquals(LOW, ESH_2023.categorize(129, 55))
-        assertEquals(LOW, ACC_AHA_2017.categorize(85, 79))
-        assertEquals(LOW, ACC_AHA_2017.categorize(85, 55))
+        assertEquals(LOW, AHA_ACC_2025.categorize(85, 79))
+        assertEquals(LOW, AHA_ACC_2025.categorize(85, 55))
     }
 
     @Test
@@ -91,9 +91,9 @@ class ClassificationTest {
         assertEquals(HIGH_NORMAL, ESH_2023.categorize(85, 85))
         assertEquals(HIGH_NORMAL, ESH_2023.categorize(130, 55))
         assertEquals(GRADE_1, ESH_2023.categorize(145, 55))
-        assertEquals(ELEVATED, ACC_AHA_2017.categorize(120, 55))
-        assertEquals(STAGE_1, ACC_AHA_2017.categorize(85, 80))
-        assertEquals(STAGE_2, ACC_AHA_2017.categorize(150, 55))
+        assertEquals(ELEVATED, AHA_ACC_2025.categorize(120, 55))
+        assertEquals(STAGE_1, AHA_ACC_2025.categorize(85, 80))
+        assertEquals(STAGE_2, AHA_ACC_2025.categorize(150, 55))
     }
 
     @Test
@@ -102,15 +102,15 @@ class ClassificationTest {
         assertEquals(LOW, ESC_2024.categorize(150, 55, DIASTOLIC))
         assertEquals(OPTIMAL, ESH_2023.categorize(110, 120, SYSTOLIC))
         assertEquals(GRADE_3, ESH_2023.categorize(110, 120, DIASTOLIC))
-        assertEquals(ELEVATED, ACC_AHA_2017.categorize(125, 85, SYSTOLIC))
-        assertEquals(STAGE_1, ACC_AHA_2017.categorize(125, 85, DIASTOLIC))
+        assertEquals(ELEVATED, AHA_ACC_2025.categorize(125, 85, SYSTOLIC))
+        assertEquals(STAGE_1, AHA_ACC_2025.categorize(125, 85, DIASTOLIC))
     }
 
     @Test
     fun `categories are ordered by pressure, low first`() {
         assertEquals(listOf(LOW, NON_ELEVATED, ELEVATED, HYPERTENSION), ESC_2024.categories)
         assertEquals(listOf(LOW, OPTIMAL, NORMAL, HIGH_NORMAL, GRADE_1, GRADE_2, GRADE_3), ESH_2023.categories)
-        assertEquals(listOf(LOW, NORMAL, ELEVATED, STAGE_1, STAGE_2, CRISIS), ACC_AHA_2017.categories)
+        assertEquals(listOf(LOW, NORMAL, ELEVATED, STAGE_1, STAGE_2, SEVERE), AHA_ACC_2025.categories)
     }
 
     @Test
@@ -135,8 +135,8 @@ class ClassificationTest {
         val reading = Reading(measuredAt = Instant.EPOCH, systolic = 135, diastolic = 82, pulse = 70)
         assertEquals(ELEVATED, reading.category(ESC_2024))
         assertEquals(HIGH_NORMAL, reading.category(ESH_2023))
-        assertEquals(STAGE_1, reading.category(ACC_AHA_2017))
-        assertEquals(STAGE_1, reading.category(ACC_AHA_2017, SYSTOLIC))
+        assertEquals(STAGE_1, reading.category(AHA_ACC_2025))
+        assertEquals(STAGE_1, reading.category(AHA_ACC_2025, SYSTOLIC))
         assertEquals(NORMAL, reading.category(ESH_2023, DIASTOLIC))
     }
 

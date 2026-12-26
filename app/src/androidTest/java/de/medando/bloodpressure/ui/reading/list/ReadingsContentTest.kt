@@ -83,7 +83,7 @@ class ReadingsContentTest {
         months = listOf(
             MonthGroup(
                 YearMonth.of(2026, 11),
-                listOf(item(2, november, 182, 95, Category.CRISIS, comment = "after coffee", isAboveTarget = true)),
+                listOf(item(2, november, 182, 95, Category.SEVERE, comment = "after coffee", isAboveTarget = true)),
             ),
             MonthGroup(YearMonth.of(2026, 10), listOf(item(1, october, 85, 55, Category.LOW))),
         ),

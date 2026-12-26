@@ -57,7 +57,7 @@ class BackupJsonTest {
             evening = LocalTime.of(18, 15),
             night = LocalTime.of(0, 5),
         ),
-        guideline = Guideline.ACC_AHA_2017,
+        guideline = Guideline.AHA_ACC_2025,
         targetRange = TargetRange(130, 80),
         name = "Jürgen Müller",
         dateOfBirth = LocalDate.of(1950, 2, 28),
@@ -281,7 +281,7 @@ class BackupJsonTest {
                         "evening": "18:15",
                         "night": "00:05"
                     },
-                    "guideline": "ACC_AHA_2017",
+                    "guideline": "AHA_ACC_2025",
                     "targetRange": {
                         "maxSystolic": 130,
                         "maxDiastolic": 80

@@ -69,7 +69,7 @@ As a user I want each reading categorized so that I see at a glance whether it's
 - Supported guidelines (thresholds to be verified against the published sources during implementation):
   - **ESC 2024** (default): non-elevated <120/<70; elevated 120–139/70–89; hypertension ≥140/≥90.
   - **ESH 2023**: optimal <120/<80; normal 120–129/80–84; high normal 130–139/85–89; grade 1 140–159/90–99; grade 2 160–179/100–109; grade 3 ≥180/≥110.
-  - **ACC/AHA 2017**: normal <120/<80; elevated 120–129/<80; stage 1 130–139/80–89; stage 2 ≥140/≥90; crisis >180/>120.
+  - **AHA/ACC 2025**: normal <120/<80; elevated 120–129/<80; stage 1 130–139/80–89; stage 2 ≥140/≥90; severe hypertension >180/>120.
 - The worse of the systolic and diastolic category wins.
 - Low values (<90/<60) are flagged as "low" under every guideline.
 - Categories can be evaluated on systolic only, diastolic only, or both (used by AN-4).

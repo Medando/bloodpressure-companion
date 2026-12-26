@@ -1,6 +1,5 @@
 package de.medando.bloodpressure.domain.model
 
-import de.medando.bloodpressure.domain.model.Category.CRISIS
 import de.medando.bloodpressure.domain.model.Category.ELEVATED
 import de.medando.bloodpressure.domain.model.Category.GRADE_1
 import de.medando.bloodpressure.domain.model.Category.GRADE_2
@@ -11,6 +10,7 @@ import de.medando.bloodpressure.domain.model.Category.LOW
 import de.medando.bloodpressure.domain.model.Category.NON_ELEVATED
 import de.medando.bloodpressure.domain.model.Category.NORMAL
 import de.medando.bloodpressure.domain.model.Category.OPTIMAL
+import de.medando.bloodpressure.domain.model.Category.SEVERE
 import de.medando.bloodpressure.domain.model.Category.STAGE_1
 import de.medando.bloodpressure.domain.model.Category.STAGE_2
 
@@ -19,7 +19,7 @@ enum class Category {
     LOW,
     OPTIMAL, NON_ELEVATED, NORMAL, ELEVATED, HIGH_NORMAL,
     HYPERTENSION, GRADE_1, GRADE_2, GRADE_3,
-    STAGE_1, STAGE_2, CRISIS,
+    STAGE_1, STAGE_2, SEVERE,
 }
 
 /** Which values a category is evaluated on. */
@@ -65,7 +65,7 @@ val Guideline.defaultTargetRange: TargetRange
 private val Guideline.normalCategory: Category
     get() = when (this) {
         Guideline.ESC_2024 -> NON_ELEVATED
-        Guideline.ESH_2023, Guideline.ACC_AHA_2017 -> NORMAL
+        Guideline.ESH_2023, Guideline.AHA_ACC_2025 -> NORMAL
     }
 
 /** Inclusive lower bounds; `null` if the category isn't reached on that axis alone. */
@@ -83,7 +83,7 @@ private val Guideline.scale: List<Band>
     get() = when (this) {
         Guideline.ESC_2024 -> ESC_2024_SCALE
         Guideline.ESH_2023 -> ESH_2023_SCALE
-        Guideline.ACC_AHA_2017 -> ACC_AHA_2017_SCALE
+        Guideline.AHA_ACC_2025 -> AHA_ACC_2025_SCALE
     }
 
 // 2024 ESC Guidelines, Table 5 (office BP)
@@ -105,12 +105,12 @@ private val ESH_2023_SCALE = listOf(
     Band(GRADE_3, 180, 110),
 )
 
-// 2017 ACC/AHA Guideline, Table 6 (office BP); crisis from Figure 11: >180 and/or >120
-private val ACC_AHA_2017_SCALE = listOf(
+// 2025 AHA/ACC Guideline, BP categories (office BP); severe hypertension: >180 and/or >120
+private val AHA_ACC_2025_SCALE = listOf(
     Band(NORMAL, 0, 0),
     LOW_BAND,
     Band(ELEVATED, 120, null),
     Band(STAGE_1, 130, 80),
     Band(STAGE_2, 140, 90),
-    Band(CRISIS, 181, 121),
+    Band(SEVERE, 181, 121),
 )

@@ -256,7 +256,7 @@ private val Guideline.code: String
     get() = when (this) {
         Guideline.ESC_2024 -> "ESC_2024"
         Guideline.ESH_2023 -> "ESH_2023"
-        Guideline.ACC_AHA_2017 -> "ACC_AHA_2017"
+        Guideline.AHA_ACC_2025 -> "AHA_ACC_2025"
     }
 
 private val PaperSize.code: String

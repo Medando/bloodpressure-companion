@@ -31,7 +31,7 @@
     <string name="category_name_grade_3">Hypertonie Grad 3</string>
     <string name="category_name_stage_1">Hypertonie Stadium 1</string>
     <string name="category_name_stage_2">Hypertonie Stadium 2</string>
-    <string name="category_name_crisis">Hypertensive Krise</string>
+    <string name="category_name_severe">Schwere Hypertonie</string>
     <string name="action_save">Speichern</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="action_add_reading">Messwert hinzufügen</string>

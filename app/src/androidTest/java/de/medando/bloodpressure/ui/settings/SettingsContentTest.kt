@@ -262,9 +262,9 @@ class SettingsContentTest {
         compose.onNodeWithText(string(R.string.settings_guideline)).performScrollTo().performClick()
         option(string(R.string.guideline_esc_2024)).assertIsSelected()
         option(string(R.string.guideline_esh_2023)).assertIsNotSelected()
-        option(string(R.string.guideline_acc_aha_2017)).performClick()
+        option(string(R.string.guideline_aha_acc_2025)).performClick()
 
-        assertEquals(listOf(Guideline.ACC_AHA_2017), guidelineEvents)
+        assertEquals(listOf(Guideline.AHA_ACC_2025), guidelineEvents)
         compose.onNode(isDialog()).assertDoesNotExist()
     }
 

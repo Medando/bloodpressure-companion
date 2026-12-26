@@ -717,7 +717,7 @@ internal val Guideline.label: Int
     get() = when (this) {
         Guideline.ESC_2024 -> R.string.guideline_esc_2024
         Guideline.ESH_2023 -> R.string.guideline_esh_2023
-        Guideline.ACC_AHA_2017 -> R.string.guideline_acc_aha_2017
+        Guideline.AHA_ACC_2025 -> R.string.guideline_aha_acc_2025
     }
 
 @get:StringRes

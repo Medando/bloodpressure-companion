@@ -100,9 +100,9 @@ class SettingsViewModelTest {
         assertNull(repository.settings.value.targetRange)
 
         viewModel.onTargetRangeChange(TargetRange(135, 85))
-        viewModel.onGuidelineChange(Guideline.ACC_AHA_2017)
+        viewModel.onGuidelineChange(Guideline.AHA_ACC_2025)
 
-        assertEquals(Guideline.ACC_AHA_2017, repository.settings.value.guideline)
+        assertEquals(Guideline.AHA_ACC_2025, repository.settings.value.guideline)
         assertEquals(TargetRange(135, 85), repository.settings.value.targetRange)
     }
 

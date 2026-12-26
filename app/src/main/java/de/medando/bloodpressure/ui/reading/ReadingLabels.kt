@@ -47,5 +47,5 @@ internal val Category.label: Int
         Category.GRADE_3 -> R.string.category_name_grade_3
         Category.STAGE_1 -> R.string.category_name_stage_1
         Category.STAGE_2 -> R.string.category_name_stage_2
-        Category.CRISIS -> R.string.category_name_crisis
+        Category.SEVERE -> R.string.category_name_severe
     }

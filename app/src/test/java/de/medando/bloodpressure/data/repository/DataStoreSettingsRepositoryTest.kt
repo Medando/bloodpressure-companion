@@ -55,7 +55,7 @@ class DataStoreSettingsRepositoryTest {
             evening = LocalTime.of(18, 15),
             night = LocalTime.of(22, 45),
         ),
-        guideline = Guideline.ACC_AHA_2017,
+        guideline = Guideline.AHA_ACC_2025,
         targetRange = TargetRange(maxSystolic = 130, maxDiastolic = 80),
         name = "Ada Lovelace",
         dateOfBirth = LocalDate.of(1960, 2, 29),
