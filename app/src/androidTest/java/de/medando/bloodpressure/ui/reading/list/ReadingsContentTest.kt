@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -210,6 +211,7 @@ class ReadingsContentTest {
         val novemberRow = compose.onNodeWithText(dateTime(november)).top
         val octoberRow = compose.onNodeWithText(dateTime(october)).top
         assertTrue(label.top >= novemberRow && label.top < octoberRow)
+        assertFalse(compose.onRoot().hasPixel(lightColorScheme().error))
     }
 
     @Test

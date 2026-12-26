@@ -35,7 +35,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -156,7 +155,6 @@ private fun Summary(item: ReadingItem) {
                 Text(
                     stringResource(R.string.reading_detail_pressure, item.reading.systolic, item.reading.diastolic),
                     style = MaterialTheme.typography.displayMedium,
-                    color = if (item.isAboveTarget) MaterialTheme.colorScheme.error else Color.Unspecified,
                 )
                 Text(
                     stringResource(R.string.unit_mmhg),
@@ -169,7 +167,7 @@ private fun Summary(item: ReadingItem) {
                 Text(
                     stringResource(R.string.readings_above_target),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.error,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
         }

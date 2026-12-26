@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.annotation.ColorRes
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -109,6 +110,7 @@ class ReadingDetailContentTest {
         setContent(loaded(full, Category.SEVERE, isAboveTarget = true))
 
         assertShown(string(R.string.readings_above_target))
+        assertFalse(compose.onRoot().hasPixel(lightColorScheme().error))
     }
 
     @Test

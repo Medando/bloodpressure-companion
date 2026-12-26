@@ -139,7 +139,7 @@ As a user I want to define when morning, afternoon, evening and night start so t
 As a user I want to choose the classification guideline and set my personal target range so that ratings match what my doctor uses.
 - Guideline: one of CL-1's list; default ESC 2024.
 - Target range: upper systolic and diastolic limit; default from the selected guideline's upper "normal" bound.
-- Target range is shown in AN-2; readings above it are highlighted in LS-1 and LS-3.
+- Target range is shown in AN-2; readings above it get a neutral "Above target" label in LS-1, LS-3 and the AN-2 selected reading (values keep the normal text color).
 
 ## Info & support
 

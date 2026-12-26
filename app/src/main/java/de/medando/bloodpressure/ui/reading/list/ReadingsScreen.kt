@@ -45,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
@@ -284,7 +283,7 @@ private fun ReadingRow(item: ReadingItem, dateTime: String, onClick: () -> Unit)
                         stringResource(R.string.readings_above_target),
                         modifier = Modifier.padding(start = 8.dp),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        color = MaterialTheme.colorScheme.secondary,
                     )
                 }
             }
@@ -293,7 +292,6 @@ private fun ReadingRow(item: ReadingItem, dateTime: String, onClick: () -> Unit)
                     stringResource(R.string.readings_pressure, reading.systolic, reading.diastolic),
                     modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge,
-                    color = if (item.isAboveTarget) MaterialTheme.colorScheme.error else Color.Unspecified,
                 )
                 Text(stringResource(R.string.readings_pulse, reading.pulse), style = MaterialTheme.typography.bodyLarge)
             }
