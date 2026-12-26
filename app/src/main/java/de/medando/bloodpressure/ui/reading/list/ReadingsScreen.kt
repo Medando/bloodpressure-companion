@@ -327,14 +327,15 @@ private fun skeletonFormatter(skeleton: String, locale: Locale): (LocalDateTime)
 }
 
 /**
- * Bands group categories of similar severity, so a guideline's steps stay distinguishable: e.g. ESH grade 1
- * and AHA/ACC stage 1 share one, though their thresholds differ.
+ * Bands group categories of similar severity across guidelines, e.g. ESH grade 1 and AHA/ACC stage 1 share one,
+ * though their thresholds differ. Within a guideline every category has its own band.
  */
 @get:ColorRes
 internal val Category.band: Int
     get() = when (this) {
         Category.LOW -> R.color.category_low
-        Category.OPTIMAL, Category.NON_ELEVATED, Category.NORMAL -> R.color.category_normal
+        Category.OPTIMAL -> R.color.category_optimal
+        Category.NON_ELEVATED, Category.NORMAL -> R.color.category_normal
         Category.ELEVATED, Category.HIGH_NORMAL -> R.color.category_elevated
         Category.GRADE_1, Category.STAGE_1 -> R.color.category_raised
         Category.HYPERTENSION, Category.GRADE_2, Category.STAGE_2 -> R.color.category_high

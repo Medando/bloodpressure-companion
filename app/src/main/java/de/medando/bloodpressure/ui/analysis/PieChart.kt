@@ -31,7 +31,7 @@ internal fun PieChart(slices: List<PieSlice>, modifier: Modifier = Modifier) {
             drawArc(slices[index].color, start, sweeps[index], useCenter = true, topLeft, Size(diameter, diameter))
             start += sweeps[index]
         }
-        // Neighbouring slices may share a color, as categories of similar severity do.
+        // A surface gap between slices, so they stay apart where colors are close.
         if (drawn.size < 2) return@Canvas
         val radius = diameter / 2
         val center = topLeft + Offset(radius, radius)

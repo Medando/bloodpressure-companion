@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#B3261E</color>
-    <!-- Category bands (CL-1), from low to the most severe category. -->
-    <color name="category_low">#1565C0</color>
-    <color name="category_normal">#2E7D32</color>
-    <color name="category_elevated">#A67C00</color>
-    <color name="category_raised">#E65100</color>
-    <color name="category_high">#C62828</color>
-    <color name="category_severe">#6A1B9A</color>
+    <!-- Category bands (CL-1), from low to the most severe category; adjacent categories of each guideline stay apart
+         under colour blindness, each has 3:1 contrast against the theme's surface. -->
+    <color name="category_low">#078DE5</color>
+    <color name="category_optimal">#1AA08D</color>
+    <color name="category_normal">#0B7529</color>
+    <color name="category_elevated">#A29004</color>
+    <color name="category_raised">#A75300</color>
+    <color name="category_high">#9F0042</color>
+    <color name="category_severe">#8F33B2</color>
     <!-- Readings chart (AN-2) lines; fixed rather than dynamic, so they stay apart under colour blindness. -->
     <color name="chart_systolic">#1E88E5</color>
     <color name="chart_diastolic">#F4511E</color>

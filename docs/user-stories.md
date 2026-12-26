@@ -72,6 +72,7 @@ As a user I want each reading categorized so that I see at a glance whether it's
   - **AHA/ACC 2025**: normal <120/<80; elevated 120–129/<80; stage 1 130–139/80–89; stage 2 ≥140/≥90; severe hypertension >180/>120.
 - The worse of the systolic and diastolic category wins.
 - Low values (<90/<60) are flagged as "low" under every guideline.
+- Each category of a guideline has its own color, in severity order, adjacent categories distinguishable with color blindness, in light and dark mode.
 - Categories can be evaluated on systolic only, diastolic only, or both (used by AN-4).
 - Changing the guideline re-categorizes all readings; stored values are unchanged.
 
