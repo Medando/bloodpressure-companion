@@ -86,7 +86,6 @@ class FileBackupExporter @Inject constructor(
         settings = settings.settings.first(),
     )
 
-    /** Encryption (BK-5) goes here. */
     private fun content(backup: Backup): ByteArray = encodeBackup(backup).toByteArray()
 
     /** The document the picker just created, unless it is a file the user picked to overwrite. */

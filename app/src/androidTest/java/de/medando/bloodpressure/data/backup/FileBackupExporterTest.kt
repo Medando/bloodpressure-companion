@@ -121,10 +121,7 @@ class FileBackupExporterTest {
 
         assertEquals(3, exporter().saveTo(uri))
 
-        val backup = decodeBackup(document.readText())
-        assertEquals(3, backup.readings.size)
-        assertEquals(listOf("Omron"), backup.devices)
-        assertEquals(Instant.parse("2026-12-25T09:00:00Z"), backup.createdAt)
+        assertEquals(SAVED, document.readText())
         assertFalse(provider.deleted)
     }
 
@@ -184,5 +181,53 @@ class FileBackupExporterTest {
     private companion object {
         const val AUTHORITY = "de.medando.bloodpressure.test.documents"
         const val INTACT = "{ \"schemaVersion\": 1 }"
+        val SAVED = """
+            {
+                "schemaVersion": 1,
+                "createdAt": "2026-12-25T09:00:00Z",
+                "readings": [
+                    {
+                        "measuredAt": "2026-12-01T08:00:00Z",
+                        "systolic": 120,
+                        "diastolic": 80,
+                        "pulse": 70
+                    },
+                    {
+                        "measuredAt": "2026-12-02T08:00:00Z",
+                        "systolic": 120,
+                        "diastolic": 80,
+                        "pulse": 70
+                    },
+                    {
+                        "measuredAt": "2026-12-03T08:00:00Z",
+                        "systolic": 120,
+                        "diastolic": 80,
+                        "pulse": 70
+                    }
+                ],
+                "devices": [
+                    "Omron"
+                ],
+                "settings": {
+                    "timesOfDay": {
+                        "morning": "05:00",
+                        "afternoon": "11:00",
+                        "evening": "17:00",
+                        "night": "23:00"
+                    },
+                    "guideline": "ESC_2024",
+                    "report": {
+                        "values": true,
+                        "details": false,
+                        "statistics": true,
+                        "distribution": true,
+                        "distributionBasis": "BOTH",
+                        "readingsChart": true,
+                        "meansChart": true,
+                        "distributionChart": true
+                    }
+                }
+            }
+        """.trimIndent()
     }
 }

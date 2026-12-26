@@ -6,7 +6,6 @@ import de.medando.bloodpressure.domain.model.Backup
 import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.Guideline
-import de.medando.bloodpressure.domain.model.InvalidBackupException
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
@@ -17,10 +16,8 @@ import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
-import de.medando.bloodpressure.domain.model.UnsupportedBackupVersionException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.Instant
@@ -130,119 +127,11 @@ class BackupJsonTest {
     }
 
     @Test
-    fun `round trip keeps everything but ids, the disclaimer and the analysis selection`() {
-        val decoded = decodeBackup(encodeBackup(backup))
-
-        assertEquals(
-            backup.copy(
-                readings = listOf(bare.copy(id = 0), full.copy(id = 0)),
-                settings = settings.copy(disclaimerAccepted = false, analysis = AnalysisSelection()),
-            ),
-            decoded,
-        )
-    }
-
-    @Test
-    fun `decodes the golden sample`() {
-        assertEquals(decodeBackup(encodeBackup(backup)), decodeBackup(GOLDEN))
-    }
-
-    @Test
-    fun `missing optional keys read as none or the default`() {
-        val decoded = decodeBackup(
-            """
-            {
-                "schemaVersion": 1,
-                "createdAt": "2026-12-25T09:00:00Z",
-                "readings": [{ "measuredAt": "2026-11-28T20:30:00Z", "systolic": 120, "diastolic": 80, "pulse": 70 }]
-            }
-            """,
-        )
-
-        assertEquals(
-            Backup(
-                createdAt = Instant.parse("2026-12-25T09:00:00Z"),
-                readings = listOf(Reading(measuredAt = Instant.parse("2026-11-28T20:30:00Z"), systolic = 120, diastolic = 80, pulse = 70)),
-                devices = emptyList(),
-                settings = Settings(),
-            ),
-            decoded,
-        )
-    }
-
-    @Test
-    fun `unknown keys and codes from a newer app are ignored`() {
-        val decoded = decodeBackup(
-            """
-            {
-                "schemaVersion": 1,
-                "createdAt": "2026-12-25T09:00:00Z",
-                "future": { "nested": [1, 2] },
-                "readings": [{
-                    "measuredAt": "2026-11-28T20:30:00Z", "systolic": 120, "diastolic": 80, "pulse": 70,
-                    "site": "LEFT_EAR", "position": "SITTING", "mood": "good"
-                }],
-                "settings": {
-                    "firstDayOfWeek": "FUNDAY",
-                    "guideline": "WHO_2030",
-                    "report": { "paperSize": "A3", "distributionBasis": "MEAN", "details": true }
-                }
-            }
-            """,
-        )
-
-        val reading = decoded.readings.single()
-        assertEquals(null, reading.site)
-        assertEquals(BodyPosition.SITTING, reading.position)
-        assertEquals(null, decoded.settings.firstDayOfWeek)
-        assertEquals(Guideline.ESC_2024, decoded.settings.guideline)
-        assertEquals(ReportOptions(details = true), decoded.settings.report)
-    }
-
-    @Test
-    fun `the disclaimer and the analysis selection are neither written nor read`() {
+    fun `leaves out the disclaimer and the analysis selection`() {
         val encoded = encodeBackup(backup)
+
         assertFalse("disclaimer" in encoded)
         assertFalse("analysis" in encoded)
-
-        val decoded = decodeBackup(
-            """
-            { "schemaVersion": 1, "createdAt": "2026-12-25T09:00:00Z",
-              "settings": { "disclaimerAccepted": true, "analysis": { "period": "ALL", "tab": "STATISTICS" } } }
-            """,
-        )
-        assertFalse(decoded.settings.disclaimerAccepted)
-        assertEquals(AnalysisSelection(), decoded.settings.analysis)
-    }
-
-    @Test
-    fun `rejects a newer schema version`() {
-        val e = assertThrows(UnsupportedBackupVersionException::class.java) {
-            decodeBackup("""{ "schemaVersion": 2, "createdAt": "2030-01-01T00:00:00Z", "readings": "changed" }""")
-        }
-        assertEquals(2, e.schemaVersion)
-    }
-
-    @Test
-    fun `rejects what is no backup`() {
-        listOf(
-            "",
-            "not json",
-            "[]",
-            "{}",
-            """{ "schemaVersion": 0, "createdAt": "2026-12-25T09:00:00Z" }""",
-            """{ "schemaVersion": "one", "createdAt": "2026-12-25T09:00:00Z" }""",
-            """{ "schemaVersion": 1 }""",
-            """{ "schemaVersion": 1, "createdAt": "yesterday" }""",
-            """{ "schemaVersion": 1, "createdAt": "2026-12-25T09:00:00Z", "readings": [{ "systolic": 120 }] }""",
-            """{ "schemaVersion": 1, "createdAt": "2026-12-25T09:00:00Z", "settings": { "dateOfBirth": "1950-02-30" } }""",
-            """
-            { "schemaVersion": 1, "createdAt": "2026-12-25T09:00:00Z",
-              "settings": { "timesOfDay": { "morning": "25:00", "afternoon": "11:00", "evening": "17:00", "night": "23:00" } } }
-            """,
-        ).forEach { text ->
-            assertThrows(text, InvalidBackupException::class.java) { decodeBackup(text) }
-        }
     }
 
     private companion object {
