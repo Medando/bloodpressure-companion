@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 abstract class AppDatabase : RoomDatabase() {
     abstract fun readingDao(): ReadingDao
     abstract fun deviceDao(): DeviceDao
+    abstract fun importDao(): ImportDao
 
     companion object {
         const val NAME = "bloodpressure.db"

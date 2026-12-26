@@ -111,25 +111,42 @@ private const val DISABLED_ALPHA = 0.38f
 /** The date picker's default first year. The repository drops a stored date of birth before it. */
 private const val MIN_BIRTH_YEAR = 1900
 
-/** Stateful entry point: wires the ViewModels to [SettingsContent] and hands backups to the file picker or share sheet. */
+/** `.bpc` files have no registered MIME type; providers report them differently. */
+private val LEGACY_MIME_TYPES = arrayOf("*/*")
+
+/**
+ * Stateful entry point: wires the ViewModels to [SettingsContent], hands backups to the file picker or share sheet
+ * and picks a legacy file to import.
+ */
 @Composable
 fun SettingsScreen(
     onManageDevices: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
+    legacyImportViewModel: LegacyImportViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val backup by backupViewModel.uiState.collectAsStateWithLifecycle()
+    val legacyImport by legacyImportViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = LocalActivity.current
-    // Before the launcher, so a file picked before process death reaches a started visit.
-    DisposableEffect(backupViewModel) {
+    // Before the launchers, so a file picked before process death reaches a started visit.
+    DisposableEffect(backupViewModel, legacyImportViewModel) {
         backupViewModel.onOpen()
+        legacyImportViewModel.onOpen()
         // A rotation recreates the screen within the same visit.
-        onDispose { if (activity?.isChangingConfigurations != true) backupViewModel.onLeave() }
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                backupViewModel.onLeave()
+                legacyImportViewModel.onLeave()
+            }
+        }
     }
     val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) {
         it?.let { uri -> backupViewModel.onSaveToFile(uri.toString()) }
+    }
+    val openLegacyFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
+        it?.let { uri -> legacyImportViewModel.onPick(uri.toString()) }
     }
     LaunchedEffect(backup.share) {
         val file = backup.share ?: return@LaunchedEffect
@@ -149,6 +166,11 @@ fun SettingsScreen(
         onSaveBackup = { createDocument.launch(backupViewModel.fileName()) },
         onShareBackup = backupViewModel::onShare,
         onBackupMessageShown = backupViewModel::onMessageShown,
+        legacyImport = legacyImport,
+        onImportLegacy = { openLegacyFile.launch(LEGACY_MIME_TYPES) },
+        onConfirmLegacyImport = legacyImportViewModel::onConfirm,
+        onCancelLegacyImport = legacyImportViewModel::onCancel,
+        onLegacyImportShown = legacyImportViewModel::onResultShown,
     )
 }
 
@@ -168,6 +190,11 @@ fun SettingsContent(
     onSaveBackup: () -> Unit,
     onShareBackup: () -> Unit,
     onBackupMessageShown: () -> Unit,
+    legacyImport: LegacyImportUiState,
+    onImportLegacy: () -> Unit,
+    onConfirmLegacyImport: () -> Unit,
+    onCancelLegacyImport: () -> Unit,
+    onLegacyImportShown: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -222,8 +249,15 @@ fun SettingsContent(
             NamePreference(uiState.settings.name, onNameChange)
             DateOfBirthPreference(uiState.settings.dateOfBirth, onDateOfBirthChange)
             BackupPreferences(backup, onSaveBackup, onShareBackup)
+            PreferenceRow(
+                title = stringResource(R.string.legacy_import),
+                value = stringResource(R.string.legacy_import_text),
+                onClick = onImportLegacy,
+                enabled = !legacyImport.isWorking,
+            )
         }
     }
+    LegacyImportDialog(legacyImport, onConfirmLegacyImport, onCancelLegacyImport, onLegacyImportShown)
 }
 
 @Composable
@@ -583,6 +617,84 @@ private fun BackupPreferences(backup: BackupUiState, onSave: () -> Unit, onShare
         value = stringResource(R.string.backup_share_text),
         onClick = onShare,
         enabled = !backup.isWorking,
+    )
+}
+
+@Composable
+private fun LegacyImportDialog(
+    state: LegacyImportUiState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+    onShown: () -> Unit,
+) {
+    val preview = state.preview
+    val result = state.result
+    when {
+        preview != null -> LegacyImportPreviewDialog(preview, onConfirm, onCancel)
+        result != null -> MessageDialog(
+            title = stringResource(R.string.legacy_import_result_title),
+            text = listOf(
+                pluralStringResource(R.plurals.legacy_import_added, result.added, result.added),
+                pluralStringResource(R.plurals.legacy_import_skipped, result.skipped, result.skipped),
+                pluralStringResource(R.plurals.legacy_import_invalid, result.invalid, result.invalid),
+            ).joinToString("\n"),
+            onDismiss = onShown,
+        )
+        state.error != null -> MessageDialog(
+            title = null,
+            text = stringResource(
+                when (state.error) {
+                    LegacyImportError.UNREADABLE -> R.string.legacy_import_unreadable
+                    LegacyImportError.FAILED -> R.string.legacy_import_failed
+                },
+            ),
+            onDismiss = onShown,
+        )
+    }
+}
+
+@Composable
+private fun LegacyImportPreviewDialog(preview: LegacyImportPreview, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val formatter = remember(locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale) }
+    val invalid = if (preview.invalid > 0) {
+        pluralStringResource(R.plurals.legacy_import_preview_invalid, preview.invalid, preview.invalid)
+    } else {
+        null
+    }
+    if (preview.first == null || preview.last == null) {
+        MessageDialog(
+            title = stringResource(R.string.legacy_import_empty_title),
+            text = listOfNotNull(stringResource(R.string.legacy_import_empty), invalid).joinToString("\n\n"),
+            onDismiss = onCancel,
+        )
+        return
+    }
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(R.string.legacy_import_preview_title)) },
+        text = {
+            val count = pluralStringResource(
+                R.plurals.legacy_import_preview,
+                preview.readings,
+                preview.readings,
+                formatter.format(preview.first),
+                formatter.format(preview.last),
+            )
+            Text(listOfNotNull(count, invalid, stringResource(R.string.legacy_import_preview_skip)).joinToString("\n\n"))
+        },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.action_import)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) } },
+    )
+}
+
+@Composable
+private fun MessageDialog(title: String?, text: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = title?.let { { Text(it) } },
+        text = { Text(text) },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
     )
 }
 

@@ -215,4 +215,34 @@
         <item quantity="other">Backup with %1$d readings ready to share</item>
     </plurals>
     <string name="backup_failed">Backup failed. Please try again.</string>
+    <string name="legacy_import">Import from the old app</string>
+    <string name="legacy_import_text">Readings from a .bpc backup file</string>
+    <string name="legacy_import_preview_title">Import readings?</string>
+    <plurals name="legacy_import_preview">
+        <item quantity="one">The file holds %1$d reading from %2$s to %3$s.</item>
+        <item quantity="other">The file holds %1$d readings from %2$s to %3$s.</item>
+    </plurals>
+    <string name="legacy_import_preview_skip">Readings at the same date and time as one already in the app are skipped.</string>
+    <string name="legacy_import_empty_title">No readings found</string>
+    <string name="legacy_import_empty">The file holds no readings that can be imported.</string>
+    <plurals name="legacy_import_preview_invalid">
+        <item quantity="one">%1$d row cannot be read and is left out.</item>
+        <item quantity="other">%1$d rows cannot be read and are left out.</item>
+    </plurals>
+    <string name="action_import">Import</string>
+    <string name="legacy_import_result_title">Import finished</string>
+    <plurals name="legacy_import_added">
+        <item quantity="one">%1$d reading added</item>
+        <item quantity="other">%1$d readings added</item>
+    </plurals>
+    <plurals name="legacy_import_skipped">
+        <item quantity="one">%1$d skipped as a duplicate</item>
+        <item quantity="other">%1$d skipped as duplicates</item>
+    </plurals>
+    <plurals name="legacy_import_invalid">
+        <item quantity="one">%1$d invalid row left out</item>
+        <item quantity="other">%1$d invalid rows left out</item>
+    </plurals>
+    <string name="legacy_import_unreadable">This file cannot be imported. Choose a .bpc backup file from the old app.</string>
+    <string name="legacy_import_failed">Import failed, nothing was imported. Please try again.</string>
 </resources>

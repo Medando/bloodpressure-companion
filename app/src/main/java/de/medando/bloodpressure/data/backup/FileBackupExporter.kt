@@ -89,19 +89,6 @@ class FileBackupExporter @Inject constructor(
     /** Encryption (BK-5) goes here. */
     private fun content(backup: Backup): ByteArray = encodeBackup(backup).toByteArray()
 
-    /** Providers fail with these too, some passed on through Binder. */
-    private inline fun <T> provider(block: () -> T): T = try {
-        block()
-    } catch (e: SecurityException) {
-        throw IOException(e)
-    } catch (e: IllegalArgumentException) {
-        throw IOException(e)
-    } catch (e: IllegalStateException) {
-        throw IOException(e)
-    } catch (e: UnsupportedOperationException) {
-        throw IOException(e)
-    }
-
     /** The document the picker just created, unless it is a file the user picked to overwrite. */
     private fun discardIfEmpty(uri: Uri) {
         val size = try {

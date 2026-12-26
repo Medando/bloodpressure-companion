@@ -15,6 +15,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import de.medando.bloodpressure.data.backup.FileBackupExporter
+import de.medando.bloodpressure.data.backup.FileLegacyImporter
 import de.medando.bloodpressure.data.export.CacheReadingExporter
 import de.medando.bloodpressure.data.local.AppDatabase
 import de.medando.bloodpressure.data.repository.DataStoreSettingsRepository
@@ -22,6 +23,7 @@ import de.medando.bloodpressure.data.repository.RoomDeviceRepository
 import de.medando.bloodpressure.data.repository.RoomReadingRepository
 import de.medando.bloodpressure.domain.repository.BackupExporter
 import de.medando.bloodpressure.domain.repository.DeviceRepository
+import de.medando.bloodpressure.domain.repository.LegacyImporter
 import de.medando.bloodpressure.domain.repository.ReadingExporter
 import de.medando.bloodpressure.domain.repository.ReadingRepository
 import de.medando.bloodpressure.domain.repository.SettingsRepository
@@ -82,4 +84,5 @@ abstract class RepositoryModule {
     @Binds abstract fun settings(impl: DataStoreSettingsRepository): SettingsRepository
     @Binds abstract fun exporter(impl: CacheReadingExporter): ReadingExporter
     @Binds abstract fun backupExporter(impl: FileBackupExporter): BackupExporter
+    @Binds abstract fun legacyImporter(impl: FileLegacyImporter): LegacyImporter
 }

@@ -2,6 +2,7 @@ package de.medando.bloodpressure.ui.settings
 
 import android.text.format.DateFormat
 import androidx.activity.ComponentActivity
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.Guideline
+import de.medando.bloodpressure.domain.model.LegacyImportResult
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
@@ -65,6 +67,8 @@ class SettingsContentTest {
     private var manageDevicesClicks = 0
     private val backupEvents = mutableListOf<String>()
     private var backup by mutableStateOf(BackupUiState())
+    private val legacyEvents = mutableListOf<String>()
+    private var legacyImport by mutableStateOf(LegacyImportUiState())
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
 
@@ -104,6 +108,20 @@ class SettingsContentTest {
                     onBackupMessageShown = {
                         backupEvents += "message shown"
                         backup = BackupUiState()
+                    },
+                    legacyImport = legacyImport,
+                    onImportLegacy = { legacyEvents += "pick" },
+                    onConfirmLegacyImport = {
+                        legacyEvents += "confirm"
+                        legacyImport = LegacyImportUiState()
+                    },
+                    onCancelLegacyImport = {
+                        legacyEvents += "cancel"
+                        legacyImport = LegacyImportUiState()
+                    },
+                    onLegacyImportShown = {
+                        legacyEvents += "shown"
+                        legacyImport = LegacyImportUiState()
                     },
                 )
             }
@@ -513,6 +531,108 @@ class SettingsContentTest {
         assertEquals(listOf("message shown"), backupEvents)
     }
 
+    @Test
+    fun legacyImportRowPicksFile() {
+        setContent(firstDayOfWeek = null)
+
+        compose.onNodeWithText(string(R.string.legacy_import_text)).performScrollTo().assertIsDisplayed()
+        backupRow(R.string.legacy_import).performScrollTo().assertIsEnabled().performClick()
+
+        assertEquals(listOf("pick"), legacyEvents)
+    }
+
+    @Test
+    fun legacyImportIsDisabledWhileWorking() {
+        legacyImport = LegacyImportUiState(isWorking = true)
+        setContent(firstDayOfWeek = null)
+
+        backupRow(R.string.legacy_import).performScrollTo().assertIsNotEnabled()
+        backupRow(R.string.backup_save_to_file).performScrollTo().assertIsEnabled()
+    }
+
+    @Test
+    fun legacyImportPreviewShowsCountAndDatesAndForwardsConfirm() {
+        legacyImport = LegacyImportUiState(preview = LegacyImportPreview(42, 0, FIRST_DAY, LAST_DAY))
+        setContent(firstDayOfWeek = null)
+
+        inDialog(string(R.string.legacy_import_preview_title)).assertExists()
+        compose.onNode(hasText(previewText(42), substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNode(hasText(string(R.string.legacy_import_preview_skip), substring = true)).assertExists()
+        compose.onNode(hasText(quantity(R.plurals.legacy_import_preview_invalid, 0), substring = true))
+            .assertDoesNotExist()
+        inDialog(string(R.string.action_import)).performClick()
+
+        assertEquals(listOf("confirm"), legacyEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun legacyImportPreviewNamesInvalidRowsAndForwardsCancel() {
+        legacyImport = LegacyImportUiState(preview = LegacyImportPreview(1, 3, FIRST_DAY, FIRST_DAY))
+        setContent(firstDayOfWeek = null)
+
+        compose.onNode(hasText(quantity(R.plurals.legacy_import_preview_invalid, 3), substring = true)).assertExists()
+        inDialog(string(R.string.action_cancel)).performClick()
+
+        assertEquals(listOf("cancel"), legacyEvents)
+    }
+
+    @Test
+    fun legacyFileWithoutReadingsOffersNoImport() {
+        legacyImport = LegacyImportUiState(preview = LegacyImportPreview(0, 2, null, null))
+        setContent(firstDayOfWeek = null)
+
+        inDialog(string(R.string.legacy_import_empty_title)).assertExists()
+        compose.onNode(hasText(string(R.string.legacy_import_empty), substring = true)).assertExists()
+        inDialog(string(R.string.action_import)).assertDoesNotExist()
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("cancel"), legacyEvents)
+    }
+
+    @Test
+    fun legacyImportResultShowsCountsUntilDismissed() {
+        legacyImport = LegacyImportUiState(result = LegacyImportResult(added = 40, skipped = 1, invalid = 0))
+        setContent(firstDayOfWeek = null)
+
+        inDialog(string(R.string.legacy_import_result_title)).assertExists()
+        listOf(
+            quantity(R.plurals.legacy_import_added, 40),
+            quantity(R.plurals.legacy_import_skipped, 1),
+            quantity(R.plurals.legacy_import_invalid, 0),
+        ).forEach { compose.onNode(hasText(it, substring = true) and hasAnyAncestor(isDialog())).assertExists() }
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("shown"), legacyEvents)
+        compose.onNode(isDialog()).assertDoesNotExist()
+    }
+
+    @Test
+    fun legacyImportErrorsAreShown() {
+        legacyImport = LegacyImportUiState(error = LegacyImportError.UNREADABLE)
+        setContent(firstDayOfWeek = null)
+
+        inDialog(string(R.string.legacy_import_unreadable)).assertExists()
+        legacyImport = LegacyImportUiState(error = LegacyImportError.FAILED)
+        inDialog(string(R.string.legacy_import_failed)).assertExists()
+        inDialog(string(R.string.action_ok)).performClick()
+
+        assertEquals(listOf("shown"), legacyEvents)
+    }
+
+    private fun quantity(@PluralsRes id: Int, count: Int) = compose.activity.resources.getQuantityString(id, count, count)
+
+    private fun previewText(count: Int): String {
+        val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+        return compose.activity.resources.getQuantityString(
+            R.plurals.legacy_import_preview,
+            count,
+            count,
+            format.format(FIRST_DAY),
+            format.format(LAST_DAY),
+        )
+    }
+
     /** The row, not its supporting text. */
     private fun backupRow(@StringRes title: Int) = compose.onNode(hasText(string(title)) and hasClickAction())
 
@@ -540,5 +660,7 @@ class SettingsContentTest {
 
     private companion object {
         val BIRTHDAY: LocalDate = LocalDate.of(1960, 2, 29)
+        val FIRST_DAY: LocalDate = LocalDate.of(2014, 3, 3)
+        val LAST_DAY: LocalDate = LocalDate.of(2019, 1, 6)
     }
 }

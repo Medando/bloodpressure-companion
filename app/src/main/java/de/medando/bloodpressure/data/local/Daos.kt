@@ -39,3 +39,16 @@ interface DeviceDao {
     @Query("DELETE FROM device WHERE name = :name")
     suspend fun delete(name: String)
 }
+
+/** For imports, which add many readings at once. */
+@Dao
+interface ImportDao {
+    @Query("SELECT measured_at FROM reading")
+    suspend fun measuredAt(): List<Long>
+
+    @Insert
+    suspend fun insertReadings(readings: List<ReadingEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertDevices(devices: List<DeviceEntity>)
+}

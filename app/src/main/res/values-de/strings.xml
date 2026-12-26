@@ -200,4 +200,34 @@
         <item quantity="other">Sicherung mit %1$d Messwerten bereit zum Teilen</item>
     </plurals>
     <string name="backup_failed">Sicherung fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
+    <string name="legacy_import">Aus der alten App importieren</string>
+    <string name="legacy_import_text">Messwerte aus einer .bpc-Sicherungsdatei</string>
+    <string name="legacy_import_preview_title">Messwerte importieren?</string>
+    <plurals name="legacy_import_preview">
+        <item quantity="one">Die Datei enthält %1$d Messwert vom %2$s bis %3$s.</item>
+        <item quantity="other">Die Datei enthält %1$d Messwerte vom %2$s bis %3$s.</item>
+    </plurals>
+    <string name="legacy_import_preview_skip">Messwerte mit demselben Datum und derselben Uhrzeit wie ein Messwert in der App werden übersprungen.</string>
+    <string name="legacy_import_empty_title">Keine Messwerte gefunden</string>
+    <string name="legacy_import_empty">Die Datei enthält keine Messwerte, die importiert werden können.</string>
+    <plurals name="legacy_import_preview_invalid">
+        <item quantity="one">%1$d Zeile kann nicht gelesen werden und wird ausgelassen.</item>
+        <item quantity="other">%1$d Zeilen können nicht gelesen werden und werden ausgelassen.</item>
+    </plurals>
+    <string name="action_import">Importieren</string>
+    <string name="legacy_import_result_title">Import abgeschlossen</string>
+    <plurals name="legacy_import_added">
+        <item quantity="one">%1$d Messwert hinzugefügt</item>
+        <item quantity="other">%1$d Messwerte hinzugefügt</item>
+    </plurals>
+    <plurals name="legacy_import_skipped">
+        <item quantity="one">%1$d als Duplikat übersprungen</item>
+        <item quantity="other">%1$d als Duplikate übersprungen</item>
+    </plurals>
+    <plurals name="legacy_import_invalid">
+        <item quantity="one">%1$d ungültige Zeile ausgelassen</item>
+        <item quantity="other">%1$d ungültige Zeilen ausgelassen</item>
+    </plurals>
+    <string name="legacy_import_unreadable">Diese Datei kann nicht importiert werden. Wählen Sie eine .bpc-Sicherungsdatei der alten App.</string>
+    <string name="legacy_import_failed">Import fehlgeschlagen, es wurde nichts importiert. Bitte versuchen Sie es erneut.</string>
 </resources>
