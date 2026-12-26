@@ -17,10 +17,13 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -32,6 +35,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.AnnotatedString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.BodyPosition
@@ -55,6 +59,10 @@ class ReadingEditorContentTest {
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
 
     private val defaultState = ReadingEditorUiState(measuredAt = LocalDateTime.of(2026, 11, 14, 8, 30))
+    private val filledState =
+        defaultState.copy(values = mapOf(ValueField.SYSTOLIC to "120", ValueField.DIASTOLIC to "80", ValueField.PULSE to "70"))
+
+    private fun valueField(@StringRes label: Int) = compose.onNode(hasSetTextAction() and hasText(string(label)))
 
     private fun setContent(uiState: ReadingEditorUiState = defaultState) {
         compose.setContent { Content(uiState) }
@@ -90,13 +98,46 @@ class ReadingEditorContentTest {
     }
 
     @Test
-    fun showsDefaultsAndEnablesSave() {
+    fun newReadingStartsEmptyWithoutErrorsAndSaveDisabled() {
         setContent()
 
-        compose.onNodeWithText("120").assertExists()
-        compose.onNodeWithText("80").assertExists()
-        compose.onNodeWithText("70").assertExists()
+        listOf(R.string.field_systolic, R.string.field_diastolic, R.string.field_pulse).forEach {
+            valueField(it).assert(SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("")))
+        }
+        compose.onNodeWithText(string(R.string.error_value_range, 0, 300)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
+    }
+
+    @Test
+    fun filledValuesEnableSave() {
+        setContent(filledState)
+
         compose.onNodeWithText(string(R.string.action_save)).assertIsEnabled()
+    }
+
+    @Test
+    fun newReadingFocusesSystolic() {
+        setContent()
+
+        valueField(R.string.field_systolic).assertIsFocused()
+    }
+
+    @Test
+    fun editingFocusesNoField() {
+        setContent(filledState.copy(isEditing = true))
+
+        valueField(R.string.field_systolic).assertIsNotFocused()
+    }
+
+    @Test
+    fun focusMovedByTheUserIsNotTakenBackAfterRecreation() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { Content(defaultState) }
+        valueField(R.string.field_pulse).performClick()
+
+        restoration.emulateSavedInstanceStateRestore()
+
+        valueField(R.string.field_systolic).assertIsNotFocused()
     }
 
     @Test
@@ -129,7 +170,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun hidesFieldsAndDisablesSaveWhileLoading() {
-        setContent(defaultState.copy(isLoading = true))
+        setContent(filledState.copy(isLoading = true))
 
         compose.onNodeWithText(string(R.string.field_systolic)).assertDoesNotExist()
         compose.onNodeWithText("120").assertDoesNotExist()
@@ -138,7 +179,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun invalidValueShowsErrorAndDisablesSave() {
-        setContent(defaultState.copy(values = defaultState.values + (ValueField.PULSE to "")))
+        setContent(filledState.copy(values = filledState.values + (ValueField.PULSE to "301")))
 
         compose.onNodeWithText(string(R.string.error_value_range, 0, 300)).assertExists()
         compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
@@ -146,7 +187,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun invalidValueTintsBothSteppers() {
-        setContent(defaultState.copy(values = defaultState.values + (ValueField.PULSE to "")))
+        setContent(filledState.copy(values = filledState.values + (ValueField.PULSE to "301")))
         val pulse = string(R.string.field_pulse)
         val error = lightColorScheme().error
 
@@ -156,7 +197,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun steppersExposeValueAsState() {
-        setContent()
+        setContent(filledState)
         val systolic = string(R.string.field_systolic)
         val hasValue = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "120")
 
@@ -167,7 +208,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun forwardsUserActions() {
-        setContent()
+        setContent(filledState)
 
         compose.onNodeWithText("120").performTextReplacement("135")
         compose.onNodeWithContentDescription(string(R.string.action_increase, string(R.string.field_diastolic))).performClick()
@@ -251,7 +292,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun sleepAboveOneDayShowsErrorAndDisablesSave() {
-        setContent(defaultState.copy(sleep = mapOf(SleepField.HOURS to "24", SleepField.MINUTES to "1")))
+        setContent(filledState.copy(sleep = mapOf(SleepField.HOURS to "24", SleepField.MINUTES to "1")))
 
         compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.error_sleep_total, 24, 24)).assertExists()
         compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()
@@ -321,7 +362,7 @@ class ReadingEditorContentTest {
 
     @Test
     fun invalidSleepShowsErrorAndDisablesSave() {
-        setContent(defaultState.copy(sleep = mapOf(SleepField.HOURS to "", SleepField.MINUTES to "60")))
+        setContent(filledState.copy(sleep = mapOf(SleepField.HOURS to "", SleepField.MINUTES to "60")))
 
         compose.onNodeWithText(string(R.string.error_value_range, 0, 59)).assertExists()
         compose.onNodeWithText(string(R.string.action_save)).assertIsNotEnabled()

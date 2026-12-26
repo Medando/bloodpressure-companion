@@ -113,20 +113,31 @@ class ReadingEditorViewModelTest {
         return createViewModel(handle, latest.id)
     }
 
+    private fun enterValues() {
+        viewModel.onValueChange(ValueField.SYSTOLIC, "120")
+        viewModel.onValueChange(ValueField.DIASTOLIC, "80")
+        viewModel.onValueChange(ValueField.PULSE, "70")
+    }
+
     @After
     fun tearDown() = Dispatchers.resetMain()
 
     private val state get() = viewModel.uiState.value
 
     @Test
-    fun `starts with default values`() {
-        assertEquals(mapOf(ValueField.SYSTOLIC to "120", ValueField.DIASTOLIC to "80", ValueField.PULSE to "70"), state.values)
+    fun `starts with empty values that block saving but aren't flagged`() {
+        assertEquals(mapOf(ValueField.SYSTOLIC to "", ValueField.DIASTOLIC to "", ValueField.PULSE to ""), state.values)
+        assertFalse(state.canSave)
+        ValueField.entries.forEach { assertFalse(state.showsError(it)) }
+
+        enterValues()
         assertTrue(state.canSave)
     }
 
     @Test
     fun `saving is blocked until the initial values are loaded`() {
         viewModel = newViewModel(SavedStateHandle())
+        enterValues()
         assertTrue(state.isLoading)
         assertFalse(state.canSave)
 
@@ -137,12 +148,12 @@ class ReadingEditorViewModelTest {
     }
 
     @Test
-    fun `pre-fills values, site, position and device from the latest reading`() {
+    fun `pre-fills site, position and device but not values from the latest reading`() {
         devices.names.value = listOf("Cuff")
         repository.latest = latest
         viewModel = createViewModel(SavedStateHandle())
 
-        assertEquals(mapOf(ValueField.SYSTOLIC to "142", ValueField.DIASTOLIC to "91", ValueField.PULSE to "58"), state.values)
+        assertEquals(mapOf(ValueField.SYSTOLIC to "", ValueField.DIASTOLIC to "", ValueField.PULSE to ""), state.values)
         assertEquals(MeasurementSite.LEFT_WRIST, state.site)
         assertEquals(BodyPosition.STANDING, state.position)
         assertEquals("Cuff", state.device)
@@ -153,7 +164,7 @@ class ReadingEditorViewModelTest {
         devices.names.value = listOf("Cuff")
         repository.latest = latest
         viewModel = createViewModel(SavedStateHandle())
-        viewModel.onValueChange(ValueField.PULSE, "61")
+        enterValues()
 
         viewModel.save()
         advanceUntilIdle()
@@ -162,9 +173,9 @@ class ReadingEditorViewModelTest {
             listOf(
                 Reading(
                     measuredAt = now,
-                    systolic = 142,
-                    diastolic = 91,
-                    pulse = 61,
+                    systolic = 120,
+                    diastolic = 80,
+                    pulse = 70,
                     site = MeasurementSite.LEFT_WRIST,
                     position = BodyPosition.STANDING,
                     device = "Cuff",
@@ -186,7 +197,7 @@ class ReadingEditorViewModelTest {
         val restored = createViewModel(handle).uiState.value
 
         assertFalse(restored.isLoading)
-        assertEquals(mapOf(ValueField.SYSTOLIC to "130", ValueField.DIASTOLIC to "91", ValueField.PULSE to "58"), restored.values)
+        assertEquals(mapOf(ValueField.SYSTOLIC to "130", ValueField.DIASTOLIC to "", ValueField.PULSE to ""), restored.values)
         assertEquals(MeasurementSite.LEFT_WRIST, restored.site)
         assertEquals(BodyPosition.STANDING, restored.position)
         assertEquals("Cuff", restored.device)
@@ -201,7 +212,7 @@ class ReadingEditorViewModelTest {
         viewModel = createViewModel(handle)
 
         assertFalse(state.isLoading)
-        assertEquals(mapOf(ValueField.SYSTOLIC to "142", ValueField.DIASTOLIC to "91", ValueField.PULSE to "58"), state.values)
+        assertEquals(mapOf(ValueField.SYSTOLIC to "130", ValueField.DIASTOLIC to "", ValueField.PULSE to ""), state.values)
         assertEquals(MeasurementSite.LEFT_WRIST, state.site)
         assertEquals(BodyPosition.STANDING, state.position)
         assertEquals("Cuff", state.device)
@@ -216,12 +227,16 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `empty or out-of-range value is invalid and blocks saving`() {
+        enterValues()
         viewModel.onValueChange(ValueField.PULSE, "")
         assertFalse(state.isValid(ValueField.PULSE))
+        assertFalse(state.showsError(ValueField.PULSE))
         assertFalse(state.canSave)
 
         viewModel.onValueChange(ValueField.PULSE, "301")
         assertFalse(state.isValid(ValueField.PULSE))
+        assertTrue(state.showsError(ValueField.PULSE))
+        assertFalse(state.canSave)
 
         viewModel.onValueChange(ValueField.PULSE, "300")
         assertTrue(state.canSave)
@@ -229,6 +244,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `step changes the value within the range`() {
+        enterValues()
         viewModel.onStep(ValueField.DIASTOLIC, 1)
         assertEquals("81", state.values[ValueField.DIASTOLIC])
 
@@ -242,11 +258,12 @@ class ReadingEditorViewModelTest {
     }
 
     @Test
-    fun `step on an empty field starts from the default`() {
-        viewModel.onValueChange(ValueField.SYSTOLIC, "")
+    fun `step on an empty field starts from a typical value`() {
         viewModel.onStep(ValueField.SYSTOLIC, -1)
+        viewModel.onStep(ValueField.PULSE, 1)
 
         assertEquals("119", state.values[ValueField.SYSTOLIC])
+        assertEquals("71", state.values[ValueField.PULSE])
     }
 
     @Test
@@ -266,6 +283,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `a second save after completion does not store a duplicate`() = runTest {
+        enterValues()
         viewModel.save()
         advanceUntilIdle()
         assertFalse(state.canSave)
@@ -289,6 +307,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `save does nothing while invalid or already saving`() = runTest {
+        enterValues()
         viewModel.onValueChange(ValueField.SYSTOLIC, "")
         viewModel.save()
         advanceUntilIdle()
@@ -310,6 +329,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `save stores picked date and time in the device time zone`() = runTest {
+        enterValues()
         viewModel.onDateChange(LocalDate.of(2026, 7, 1))
         viewModel.onTimeChange(LocalTime.of(22, 15))
 
@@ -321,6 +341,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `save stores site, position, sleep and trimmed comment`() = runTest {
+        enterValues()
         viewModel.onSiteChange(MeasurementSite.RIGHT_ANKLE)
         viewModel.onPositionChange(BodyPosition.LYING_TILTED_LEFT)
         viewModel.onSleepChange(SleepField.HOURS, "6")
@@ -351,6 +372,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `empty sleep and blank comment are stored as none`() = runTest {
+        enterValues()
         viewModel.onCommentChange("   ")
 
         viewModel.save()
@@ -379,6 +401,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `out-of-range sleep is invalid and blocks saving`() {
+        enterValues()
         viewModel.onSleepChange(SleepField.MINUTES, "60")
         assertFalse(state.isValid(SleepField.MINUTES))
         assertFalse(state.canSave)
@@ -393,6 +416,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `sleep above 24 hours in total blocks saving`() {
+        enterValues()
         viewModel.onSleepChange(SleepField.HOURS, "24")
         viewModel.onSleepChange(SleepField.MINUTES, "59")
         assertTrue(state.isValid(SleepField.MINUTES))
@@ -407,6 +431,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `zero sleep counts as none`() {
+        enterValues()
         viewModel.onSleepChange(SleepField.HOURS, "0")
         viewModel.onSleepChange(SleepField.MINUTES, "00")
 
@@ -417,6 +442,7 @@ class ReadingEditorViewModelTest {
     @Test
     fun `save resolves the local time in the time zone current at saving`() = runTest {
         zone = ZoneId.of("America/New_York")
+        enterValues()
 
         viewModel.save()
         advanceUntilIdle()
@@ -435,6 +461,7 @@ class ReadingEditorViewModelTest {
         // Restored while daylight saving time was still on: the offset of opening must come from saved state.
         now = Instant.parse("2026-10-24T12:00:00Z")
         viewModel = createViewModel(handle)
+        enterValues()
 
         viewModel.save()
         advanceUntilIdle()
@@ -506,6 +533,7 @@ class ReadingEditorViewModelTest {
         devices.names.value = emptyList()
         advanceUntilIdle()
         assertEquals("Cuff", state.device)
+        enterValues()
 
         viewModel.save()
         advanceUntilIdle()
@@ -516,6 +544,7 @@ class ReadingEditorViewModelTest {
 
     @Test
     fun `save without a device leaves the list unchanged`() = runTest {
+        enterValues()
         viewModel.save()
         advanceUntilIdle()
 

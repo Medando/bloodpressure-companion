@@ -32,10 +32,11 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-enum class ValueField(val default: Int, val of: (Reading) -> Int) {
-    SYSTOLIC(Reading.DEFAULT_SYSTOLIC, Reading::systolic),
-    DIASTOLIC(Reading.DEFAULT_DIASTOLIC, Reading::diastolic),
-    PULSE(Reading.DEFAULT_PULSE, Reading::pulse),
+/** [stepStart] is where a stepper starts on an empty field. */
+enum class ValueField(val stepStart: Int, val of: (Reading) -> Int) {
+    SYSTOLIC(120, Reading::systolic),
+    DIASTOLIC(80, Reading::diastolic),
+    PULSE(70, Reading::pulse),
 }
 
 enum class SleepField(val range: IntRange) {
@@ -46,7 +47,7 @@ enum class SleepField(val range: IntRange) {
 /** Field values are kept as typed text, so an empty or partial entry survives recomposition. */
 data class ReadingEditorUiState(
     val measuredAt: LocalDateTime,
-    val values: Map<ValueField, String> = ValueField.entries.associateWith { it.default.toString() },
+    val values: Map<ValueField, String> = ValueField.entries.associateWith { "" },
     val site: MeasurementSite? = null,
     val position: BodyPosition? = null,
     val device: String? = null,
@@ -64,6 +65,8 @@ data class ReadingEditorUiState(
     val isGone: Boolean = false,
 ) {
     fun isValid(field: ValueField): Boolean = values.getValue(field).toIntOrNull() in Reading.VALUE_RANGE
+    /** An empty value only blocks saving; it isn't flagged, so a new reading doesn't open with errors. */
+    fun showsError(field: ValueField): Boolean = values.getValue(field).isNotEmpty() && !isValid(field)
     fun isValid(field: SleepField): Boolean = sleep.getValue(field).let { it.isEmpty() || it.toIntOrNull() in field.range }
     val isSleepWithinDay: Boolean get() = sleepTotal <= MAX_SLEEP
     /** Stays false after a successful save, so a second tap cannot store a duplicate. */
@@ -119,7 +122,7 @@ class ReadingEditorViewModel @AssistedInject constructor(
         ReadingEditorUiState(
             measuredAt = savedStateHandle[KEY_MEASURED_AT]
                 ?: openedAt.toLocalDateTime().also { savedStateHandle[KEY_MEASURED_AT] = it },
-            values = ValueField.entries.associateWith { savedStateHandle[it.name] ?: it.default.toString() },
+            values = ValueField.entries.associateWith { savedStateHandle[it.name] ?: "" },
             site = savedStateHandle[KEY_SITE],
             position = savedStateHandle[KEY_POSITION],
             device = savedStateHandle[KEY_DEVICE],
@@ -163,12 +166,11 @@ class ReadingEditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * Copies values, site, position and device of [latest]; comment and sleep are not carried over. A device
+     * Copies site, position and device of [latest]; values, comment and sleep are not carried over. A device
      * no longer on [listed] is not, so a deleted device stays deleted.
      */
     private fun prefill(latest: Reading?, listed: List<String>) {
         if (latest != null) {
-            ValueField.entries.forEach { setValue(it, it.of(latest).toString()) }
             onSiteChange(latest.site)
             onPositionChange(latest.position)
             setDevice(latest.device?.takeIf { it in listed }, isListed = true)
@@ -200,9 +202,9 @@ class ReadingEditorViewModel @AssistedInject constructor(
         setValue(field, text.filter(Char::isDigit).take(MAX_DIGITS))
     }
 
-    /** Moves the value by [delta], starting from the default when the field is empty. */
+    /** Moves the value by [delta], starting from [ValueField.stepStart] when the field is empty. */
     fun onStep(field: ValueField, delta: Int) {
-        val current = _uiState.value.values.getValue(field).toIntOrNull() ?: field.default
+        val current = _uiState.value.values.getValue(field).toIntOrNull() ?: field.stepStart
         setValue(field, (current + delta).coerceIn(Reading.VALUE_RANGE).toString())
     }
 
