@@ -161,28 +161,13 @@ class ReadingDetailContentTest {
     }
 
     @Test
-    fun deleteAsksForConfirmation() {
+    fun deleteForwardsClickWithoutConfirmation() {
         setContent(loaded(full, Category.CRISIS))
 
         compose.onNodeWithContentDescription(string(R.string.action_delete_reading)).performClick()
-        compose.onNodeWithText(string(R.string.reading_delete_title)).assertExists()
-        assertEquals(0, deletes)
-
-        compose.onNodeWithText(string(R.string.action_delete)).performClick()
 
         assertEquals(1, deletes)
-        compose.onNodeWithText(string(R.string.reading_delete_title)).assertDoesNotExist()
-    }
-
-    @Test
-    fun cancelKeepsTheReading() {
-        setContent(loaded(full, Category.CRISIS))
-
-        compose.onNodeWithContentDescription(string(R.string.action_delete_reading)).performClick()
-        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
-
-        assertEquals(0, deletes)
-        compose.onNodeWithText(string(R.string.reading_delete_title)).assertDoesNotExist()
+        compose.onNodeWithText(string(R.string.action_cancel)).assertDoesNotExist()
     }
 
     @Test

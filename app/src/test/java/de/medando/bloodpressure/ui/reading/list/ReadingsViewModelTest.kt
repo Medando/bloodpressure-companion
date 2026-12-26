@@ -49,7 +49,7 @@ class ReadingsViewModelTest {
         override fun observeAll(): Flow<List<Reading>> = all.filterNotNull()
         override fun observeLatest(): Flow<Reading?> = emptyFlow()
         override fun observe(id: Long): Flow<Reading?> = emptyFlow()
-        override suspend fun get(id: Long): Reading? = null
+        override suspend fun get(id: Long): Reading? = all.value?.find { it.id == id }
         /** Saves and deletions in the order they finished. */
         val writes = mutableListOf<Pair<String, Reading?>>()
         /** Completed by a test to hold deletions back. */
@@ -193,6 +193,29 @@ class ReadingsViewModelTest {
 
         assertEquals(listOf("delete 1"), readings.writes.map { it.first })
         assertEquals(1L, state.undoableId)
+    }
+
+    @Test
+    fun `deleting by id offers to undo with every field`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = listOf(detailed)
+
+        viewModel.delete(7L)
+        assertEquals(7L, state.undoableId)
+        viewModel.undo(7)
+
+        assertEquals(listOf("delete 7" to null, "save" to detailed), readings.writes)
+    }
+
+    @Test
+    fun `deleting a missing id does nothing`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+
+        viewModel.delete(7L)
+
+        assertEquals(emptyList<String>(), readings.writes.map { it.first })
+        assertNull(state.undoableId)
     }
 
     @Test

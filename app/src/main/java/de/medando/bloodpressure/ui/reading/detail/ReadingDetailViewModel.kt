@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneId
 import javax.inject.Provider
@@ -38,7 +37,7 @@ data class ReadingDetailUiState(
 @HiltViewModel(assistedFactory = ReadingDetailViewModel.Factory::class)
 class ReadingDetailViewModel @AssistedInject constructor(
     @Assisted private val id: Long,
-    private val readings: ReadingRepository,
+    readings: ReadingRepository,
     settings: SettingsRepository,
     private val zone: Provider<ZoneId>,
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
@@ -55,11 +54,6 @@ class ReadingDetailViewModel @AssistedInject constructor(
             isLoaded = true,
         )
     }.flowOn(dispatcher).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ReadingDetailUiState())
-
-    /** The screen closes once the deletion shows in [uiState]. */
-    fun delete() {
-        viewModelScope.launch { readings.delete(id) }
-    }
 
     @AssistedFactory
     interface Factory {

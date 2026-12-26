@@ -9,6 +9,10 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +47,9 @@ fun BloodPressureApp() {
         NavigationSuiteType.None
     }
 
+    // Navigation result: the detail screen hands a deletion to the list, which deletes with undo.
+    var deletionRequest by rememberSaveable { mutableStateOf<Long?>(null) }
+
     NavigationSuiteScaffold(
         layoutType = layoutType,
         navigationSuiteItems = {
@@ -63,12 +70,18 @@ fun BloodPressureApp() {
                         ReadingsScreen(
                             onAddReading = { navigation.navigate(ReadingEditorRoute()) },
                             onOpenReading = { navigation.navigate(ReadingDetailRoute(it)) },
+                            deletionRequest = deletionRequest,
+                            onDeletionRequestTaken = { deletionRequest = null },
                         )
                     }
                     entry<ReadingDetailRoute> { route ->
                         ReadingDetailScreen(
                             id = route.id,
                             onEdit = { navigation.navigate(ReadingEditorRoute(route.id)) },
+                            onDelete = {
+                                deletionRequest = route.id
+                                navigation.back(from = route)
+                            },
                             onDone = { navigation.back(from = route) },
                         )
                     }

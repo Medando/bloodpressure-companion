@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,16 +27,12 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,11 +55,15 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import kotlin.time.Duration
 
-/** Stateful entry point: wires the ViewModel for reading [id] to [ReadingDetailContent]. */
+/**
+ * Stateful entry point: wires the ViewModel for reading [id] to [ReadingDetailContent].
+ * [onDelete] leaves the deletion to the caller, so the list can offer undo.
+ */
 @Composable
 fun ReadingDetailScreen(
     id: Long,
     onEdit: () -> Unit,
+    onDelete: () -> Unit,
     onDone: () -> Unit,
     viewModel: ReadingDetailViewModel = hiltViewModel<ReadingDetailViewModel, ReadingDetailViewModel.Factory> { it.create(id) },
 ) {
@@ -73,7 +72,7 @@ fun ReadingDetailScreen(
     LaunchedEffect(uiState.isGone) {
         if (uiState.isGone) currentOnDone()
     }
-    ReadingDetailContent(uiState = uiState, onEdit = onEdit, onDelete = viewModel::delete, onBack = onDone)
+    ReadingDetailContent(uiState = uiState, onEdit = onEdit, onDelete = onDelete, onBack = onDone)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,7 +84,6 @@ fun ReadingDetailContent(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val item = uiState.item
 
     Scaffold(
@@ -103,7 +101,7 @@ fun ReadingDetailContent(
                         IconButton(onClick = onEdit) {
                             Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.action_edit_reading))
                         }
-                        IconButton(onClick = { confirmDelete = true }) {
+                        IconButton(onClick = onDelete) {
                             Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.action_delete_reading))
                         }
                     }
@@ -126,25 +124,6 @@ fun ReadingDetailContent(
                 Details(item)
             }
         }
-    }
-
-    if (confirmDelete && item != null) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.reading_delete_title)) },
-            text = { Text(stringResource(R.string.reading_delete_text)) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                ) { Text(stringResource(R.string.action_delete)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
     }
 }
 

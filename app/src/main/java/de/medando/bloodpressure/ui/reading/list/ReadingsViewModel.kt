@@ -85,6 +85,11 @@ class ReadingsViewModel @Inject constructor(
         deletion = viewModelScope.launch { readings.delete(reading.id) }
     }
 
+    /** Deletes reading [id] as [delete] does; ignored if it no longer exists. */
+    fun delete(id: Long) {
+        viewModelScope.launch { readings.get(id)?.let(::delete) }
+    }
+
     /** Restores reading [id] under its id, so it returns to its place in the list; ignored unless it was deleted last. */
     fun undo(id: Long) {
         val deleted = savedStateHandle.get<DeletedReading>(KEY_DELETED)?.takeIf { it.id == id } ?: return

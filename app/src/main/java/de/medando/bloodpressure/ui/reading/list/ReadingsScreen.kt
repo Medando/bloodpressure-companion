@@ -69,14 +69,25 @@ import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
 
-/** Stateful entry point: wires the ViewModel to [ReadingsContent]. */
+/**
+ * Stateful entry point: wires the ViewModel to [ReadingsContent].
+ * [deletionRequest] is the id of a reading to delete with undo, e.g. from the detail screen; [onDeletionRequestTaken] clears it.
+ */
 @Composable
 fun ReadingsScreen(
     onAddReading: () -> Unit,
     onOpenReading: (Long) -> Unit,
+    deletionRequest: Long?,
+    onDeletionRequestTaken: () -> Unit,
     viewModel: ReadingsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val currentOnDeletionRequestTaken by rememberUpdatedState(onDeletionRequestTaken)
+    LaunchedEffect(deletionRequest) {
+        val id = deletionRequest ?: return@LaunchedEffect
+        viewModel.delete(id)
+        currentOnDeletionRequestTaken()
+    }
     ReadingsContent(
         uiState = uiState,
         onAddReading = onAddReading,
