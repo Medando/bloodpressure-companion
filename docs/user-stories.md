@@ -15,13 +15,14 @@ One reading: date/time, systolic, diastolic (mmHg), pulse (1/min), optional meas
 
 **IN-1 Record a reading**
 As a user I want to record systolic, diastolic and pulse quickly so that logging takes seconds.
-- Values are picked per field in 0–300; defaults 120/80/70 for the first reading.
+- Values are entered per field in 0–300; a new reading starts with empty values, the systolic field focused and the keyboard open.
+- Save is enabled once all three values are entered and in range.
 - Save stores the reading and returns to the previous screen; cancel discards.
 
 **IN-2 Pre-fill from last reading**
-As a user I want a new reading pre-filled with my last values, site, position and device so that I only adjust what changed.
-- New reading copies sys/dia/pulse, site, position, device from the latest reading; date/time is now.
-- Comment and sleep are not copied.
+As a user I want a new reading pre-filled with my last site, position and device so that I only adjust what changed.
+- New reading copies site, position, device from the latest reading; date/time is now.
+- Sys/dia/pulse, comment and sleep are not copied.
 
 **IN-3 Add context details**
 As a user I want to add date/time, site, position, device, sleep duration and a comment so that readings are interpretable later.

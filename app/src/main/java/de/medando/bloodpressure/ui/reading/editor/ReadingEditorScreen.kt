@@ -54,7 +54,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -158,6 +160,15 @@ fun ReadingEditorContent(
         },
     ) { innerPadding ->
         if (uiState.isLoading) return@Scaffold
+        val systolicFocus = remember { FocusRequester() }
+        // Saved, so a recreated editor doesn't pull focus back from where the user moved it.
+        var isFocusPending by rememberSaveable { mutableStateOf(!uiState.isEditing) }
+        LaunchedEffect(Unit) {
+            if (isFocusPending) {
+                systolicFocus.requestFocus()
+                isFocusPending = false
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -174,11 +185,12 @@ fun ReadingEditorContent(
                     ValueInput(
                         field = field,
                         text = uiState.values.getValue(field),
-                        isError = !uiState.isValid(field),
+                        isError = uiState.showsError(field),
                         isLast = field == ValueField.entries.last(),
                         onValueChange = { onValueChange(field, it) },
                         onStep = { onStep(field, it) },
                         onDone = onSave,
+                        modifier = if (field == ValueField.SYSTOLIC) Modifier.focusRequester(systolicFocus) else Modifier,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -250,10 +262,11 @@ private fun ValueInput(
     onValueChange: (String) -> Unit,
     onStep: (Int) -> Unit,
     onDone: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val label = stringResource(field.label)
 
-    // The whole value is selected on focus, so typing replaces the pre-filled number.
+    // The whole value is selected on focus, so typing replaces the current number.
     var value by remember { mutableStateOf(TextFieldValue(text)) }
     if (value.text != text) value = TextFieldValue(text, TextRange(text.length))
     val interactionSource = remember { MutableInteractionSource() }
@@ -271,7 +284,7 @@ private fun ValueInput(
             value = it
             if (it.text != text) onValueChange(it.text)
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         label = { Text(label) },
         leadingIcon = {
             IconButton(onClick = { onStep(-1) }, modifier = stepperSemantics) {
