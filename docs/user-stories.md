@@ -159,39 +159,21 @@ Replaces the legacy local and Dropbox backup. Dropbox is dropped; any cloud fold
 As a user I want to save all my data to a file so that I don't lose it.
 - File contains all readings, devices and settings; versioned JSON (`schemaVersion`).
 - User picks the location via the system file picker, or sends the file through the share sheet.
-- Optional password (see BK-5).
 - Shows a result: number of readings saved.
-
-**BK-2 Restore a backup**
-As a user I want to restore a backup file so that I get my data back on a new or reset phone.
-- User picks a file via the system file picker.
-- Preview before restoring: number of readings, date range, encrypted yes/no.
-- Merge: readings with the same date/time as an existing one are skipped; devices are merged; settings are restored.
-- Result: added, skipped, invalid.
-- Unknown newer `schemaVersion` is rejected with a clear message.
 
 **BK-3 Import a legacy `.bpc` file**
 As a user of the old app I want to import my `.bpc` backup so that I keep my history.
-- Same entry point as BK-2; format detected automatically.
+- Entry point in the Backup section of Settings; user picks a file via the system file picker.
+- Preview before importing: number of readings, date range.
 - Legacy format: UTF-16, comma-separated, header line, rows end with `,$$$`; quoted fields may contain commas and line breaks.
 - Columns: timestamp (ms), sys, dia, pulse, pulse pressure (ignored), site code, position code, device, sleep (hours, decimal), comment.
 - Mapping: site/position codes per Data model; `--` → none; device `-` → none; sleep `-1.0` or `0` → none; comment `-` → none.
-- Merge and result as BK-2.
+- Merge: readings with the same date/time as an existing one are skipped; devices are merged.
+- Result: added, skipped, invalid.
 
 **BK-4 Automatic backup**
 As a user I want backups to happen without thinking so that my data is safe.
-- Android's built-in backup (Google account) is enabled for the app's data.
-- Optional: scheduled backup into a folder the user picks once (persisted folder access).
-  - Runs daily when data changed; keeps the last 7 files.
-  - Settings show last successful backup; failures show a notification.
-  - Uses the BK-5 password if one is set.
-
-**BK-5 Password-protect backups**
-As a user I want to protect backup files with a password so that my health data stays private.
-- Optional; set or remove in settings.
-- Encrypted files use AES-GCM with a key derived from the password (PBKDF2 or Argon2, random salt).
-- The password is kept in Android Keystore–protected storage so that scheduled backups (BK-4) work.
-- Restore asks for the password; a wrong password shows an error; a forgotten password cannot be recovered — this is stated when setting it.
+- Android's built-in backup (Google account) is enabled for the app's data and restores it on a new or reset phone.
 
 ## Unclear
 
@@ -235,4 +217,4 @@ Keep first, the design is your choice.
 8. **Min SDK and languages.** Keep API 26 and EN + DE?
 Make the min SDK the latest available, the app is a fresh start. Go with API 36.
 9. **Scope of the first release.** Which stories are MVP? Suggested: IN-1…5, LS-1…3, CL-1, AN-1…4, EX-1…2, SH-1, ST-*, IF-*.
-IN-1…5, LS-1…3, CL-1, AN-1…4, EX-1…2, WG-1, ST-1…4, IF-1…2, BK-1…3.
+IN-1…5, LS-1…3, CL-1, AN-1…4, EX-1…2, WG-1, ST-1…4, IF-1…2, BK-1, BK-3.
