@@ -51,6 +51,7 @@ class ReadingsContentTest {
     private val deleted = mutableListOf<Long>()
     private var undos = 0
     private var undoDismissals = 0
+    private val deletedYears = mutableListOf<Int>()
 
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
     private fun color(@ColorRes id: Int) = Color(compose.activity.getColor(id))
@@ -101,6 +102,7 @@ class ReadingsContentTest {
                     onDeleteReading = { deleted += it.id },
                     onUndoDelete = { undos++ },
                     onUndoDismissed = { undoDismissals++ },
+                    onDeleteYear = { deletedYears += it },
                 )
             }
         }
@@ -133,6 +135,7 @@ class ReadingsContentTest {
                         undoDismissals++
                         uiState = uiState.copy(undoableId = null)
                     },
+                    onDeleteYear = {},
                 )
             }
         }
@@ -258,6 +261,47 @@ class ReadingsContentTest {
         assertEquals(0, undos)
         assertEquals(1, undoDismissals)
         compose.onNodeWithText(string(R.string.reading_deleted)).assertDoesNotExist()
+    }
+
+    @Test
+    fun noMenuWithoutReadings() {
+        setContent(ReadingsUiState(isLoaded = true))
+
+        compose.onNodeWithContentDescription(string(R.string.action_more_options)).assertDoesNotExist()
+    }
+
+    private fun pickYear(year: Int) {
+        compose.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        compose.onNodeWithText(string(R.string.action_delete_year)).performClick()
+        compose.onNodeWithText(year.toString()).performClick()
+    }
+
+    @Test
+    fun deletingAYearConfirmsItsCountFirst() {
+        setContent(loaded.copy(years = listOf(YearCount(2026, 2), YearCount(2024, 123))))
+        compose.onNodeWithContentDescription(string(R.string.action_more_options)).performClick()
+        compose.onNodeWithText(string(R.string.action_delete_year)).performClick()
+        compose.onNodeWithText("2026").assertExists()
+        compose.onNodeWithText("2024").performClick()
+
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.delete_year_confirm_title, 123, 123, 2024))
+            .assertExists()
+        assertEquals(emptyList<Int>(), deletedYears)
+        compose.onNodeWithText(string(R.string.action_delete)).performClick()
+
+        assertEquals(listOf(2024), deletedYears)
+        compose.onNodeWithText(string(R.string.delete_year_confirm_text)).assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingTheConfirmationDeletesNothing() {
+        setContent(loaded.copy(years = listOf(YearCount(2026, 2))))
+        pickYear(2026)
+
+        compose.onNodeWithText(string(R.string.action_cancel)).performClick()
+
+        assertEquals(emptyList<Int>(), deletedYears)
+        compose.onNodeWithText(string(R.string.delete_year_confirm_text)).assertDoesNotExist()
     }
 
     private val SemanticsNodeInteraction.top get() = getBoundsInRoot().top

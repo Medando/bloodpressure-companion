@@ -82,6 +82,18 @@ class ReadingDaoTest {
     }
 
     @Test
+    fun deleteBetween_removesRowsFromStartUpToEnd() = runTest {
+        listOf(999L, 1_000L, 1_999L, 2_000L).forEach { dao.upsert(entity(measuredAt = it)) }
+
+        dao.deleteBetween(1_000, 2_000)
+
+        dao.observeAll().test {
+            assertEquals(listOf(2_000L, 999L), awaitItem().map { it.measuredAtEpochMillis })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun upsert_afterDelete_reinsertsUnderTheSameId() = runTest {
         val id = dao.upsert(entity(measuredAt = 1_000))
         dao.delete(id)

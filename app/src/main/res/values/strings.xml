@@ -22,6 +22,14 @@
     <string name="action_delete_reading">Delete reading</string>
     <string name="reading_deleted">Reading deleted</string>
     <string name="action_undo">Undo</string>
+    <string name="action_more_options">More options</string>
+    <string name="action_delete_year">Delete a year…</string>
+    <string name="delete_year_title">Delete a year</string>
+    <plurals name="delete_year_confirm_title">
+        <item quantity="one">Delete %1$d reading from %2$d?</item>
+        <item quantity="other">Delete %1$d readings from %2$d?</item>
+    </plurals>
+    <string name="delete_year_confirm_text">This cannot be undone.</string>
     <string name="category_name_low">Low</string>
     <string name="category_name_optimal">Optimal</string>
     <string name="category_name_non_elevated">Non-elevated</string>

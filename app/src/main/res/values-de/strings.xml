@@ -19,6 +19,14 @@
     <string name="action_delete_reading">Messwert löschen</string>
     <string name="reading_deleted">Messwert gelöscht</string>
     <string name="action_undo">Rückgängig</string>
+    <string name="action_more_options">Weitere Optionen</string>
+    <string name="action_delete_year">Jahr löschen…</string>
+    <string name="delete_year_title">Jahr löschen</string>
+    <plurals name="delete_year_confirm_title">
+        <item quantity="one">%1$d Messwert aus %2$d löschen?</item>
+        <item quantity="other">%1$d Messwerte aus %2$d löschen?</item>
+    </plurals>
+    <string name="delete_year_confirm_text">Das kann nicht rückgängig gemacht werden.</string>
     <string name="category_name_low">Niedrig</string>
     <string name="category_name_optimal">Optimal</string>
     <string name="category_name_non_elevated">Nicht erhöht</string>

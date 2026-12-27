@@ -11,6 +11,7 @@ import de.medando.bloodpressure.domain.repository.ReadingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.text.Collator
+import java.time.Instant
 import javax.inject.Inject
 
 class RoomReadingRepository @Inject constructor(
@@ -28,6 +29,8 @@ class RoomReadingRepository @Inject constructor(
     }
 
     override suspend fun delete(id: Long) = dao.delete(id)
+
+    override suspend fun deleteBetween(from: Instant, until: Instant) = dao.deleteBetween(from.toEpochMilli(), until.toEpochMilli())
 }
 
 class RoomDeviceRepository @Inject constructor(

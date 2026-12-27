@@ -77,6 +77,7 @@ class FileBackupExporterTest {
         override suspend fun get(id: Long): Reading? = null
         override suspend fun save(reading: Reading): Long = 0
         override suspend fun delete(id: Long) = Unit
+        override suspend fun deleteBetween(from: Instant, until: Instant) = Unit
     }
 
     private class FakeDevices : DeviceRepository {

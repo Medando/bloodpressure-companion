@@ -42,6 +42,7 @@ class ReadingDetailViewModelTest {
         override suspend fun get(id: Long): Reading? = rows.value?.get(id)
         override suspend fun save(reading: Reading): Long = reading.id
         override suspend fun delete(id: Long) = rows.update { it.orEmpty() - id }
+        override suspend fun deleteBetween(from: Instant, until: Instant) = Unit
     }
 
     private class FakeSettingsRepository : SettingsRepository {

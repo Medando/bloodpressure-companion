@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import java.io.Serializable
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.Year
 import java.time.YearMonth
 import java.time.ZoneId
 import javax.inject.Inject
@@ -42,9 +43,13 @@ data class ReadingItem(
 
 data class MonthGroup(val month: YearMonth, val readings: List<ReadingItem>)
 
+data class YearCount(val year: Int, val readings: Int)
+
 data class ReadingsUiState(
     /** Newest first, as are the readings within each month. */
     val months: List<MonthGroup> = emptyList(),
+    /** Years with readings, newest first. */
+    val years: List<YearCount> = emptyList(),
     /** False until the stored readings arrive, so the empty state doesn't flash. */
     val isLoaded: Boolean = false,
     /** Id of the reading deleted last, while its deletion can still be undone. */
@@ -72,6 +77,7 @@ class ReadingsViewModel @Inject constructor(
         }
         ReadingsUiState(
             months = items.groupBy { YearMonth.from(it.measuredAt) }.map { (month, items) -> MonthGroup(month, items) },
+            years = items.groupingBy { it.measuredAt.year }.eachCount().map { (year, count) -> YearCount(year, count) },
             isLoaded = true,
             undoableId = deleted?.id,
         )
@@ -99,6 +105,16 @@ class ReadingsViewModel @Inject constructor(
             pending?.join()
             readings.save(deleted.toReading())
         }
+    }
+
+    /** Deletes the readings of [year] in the device time zone, without undo; a pending undo of one of them is dropped. */
+    fun deleteYear(year: Int) {
+        val zone = zone.get()
+        val from = Year.of(year).atDay(1).atStartOfDay(zone).toInstant()
+        val until = Year.of(year + 1).atDay(1).atStartOfDay(zone).toInstant()
+        val deleted = savedStateHandle.get<DeletedReading>(KEY_DELETED)
+        if (deleted != null && deleted.measuredAt >= from && deleted.measuredAt < until) savedStateHandle[KEY_DELETED] = null
+        viewModelScope.launch { readings.deleteBetween(from, until) }
     }
 
     /** Ignored unless reading [id] was deleted last. */

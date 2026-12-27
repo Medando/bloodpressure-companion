@@ -61,6 +61,13 @@ As a user I want to open a reading to see all its details so that I can review c
 - Shows date/time, sys/dia (large), pulse, pulse pressure, category label + color, site, position, device, sleep, comment (if any).
 - Actions: edit (IN-5) and delete.
 
+**LS-4 Delete a year**
+As a user I want to delete all readings of a year in one step so that I don't have to delete them one by one.
+- The list's overflow menu offers "Delete a year…" while there are readings.
+- A picker lists the years that have readings; years follow the device time zone, as the month headers do.
+- A confirmation shows the year and the number of readings to delete; there is no undo.
+- Devices and settings are unchanged.
+
 ## Classification
 
 **CL-1 Categorize readings**

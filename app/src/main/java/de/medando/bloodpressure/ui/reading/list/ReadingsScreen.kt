@@ -16,15 +16,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
@@ -36,19 +45,24 @@ import androidx.compose.material3.SwipeToDismissBoxDefaults
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -95,6 +109,7 @@ fun ReadingsScreen(
         onDeleteReading = viewModel::delete,
         onUndoDelete = viewModel::undo,
         onUndoDismissed = viewModel::dismissUndo,
+        onDeleteYear = viewModel::deleteYear,
     )
 }
 
@@ -107,6 +122,7 @@ fun ReadingsContent(
     onDeleteReading: (Reading) -> Unit,
     onUndoDelete: (Long) -> Unit,
     onUndoDismissed: (Long) -> Unit,
+    onDeleteYear: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -127,7 +143,11 @@ fun ReadingsContent(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(title = { TopBarTitle(stringResource(R.string.nav_readings)) }, scrollBehavior = scrollBehavior)
+            TopAppBar(
+                title = { TopBarTitle(stringResource(R.string.nav_readings)) },
+                actions = { if (uiState.years.isNotEmpty()) DeleteYearMenu(uiState.years, onDeleteYear) },
+                scrollBehavior = scrollBehavior,
+            )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddReading) {
@@ -145,6 +165,82 @@ fun ReadingsContent(
         } else {
             ReadingList(uiState.months, onOpenReading, onDeleteReading, contentModifier)
         }
+    }
+}
+
+/** Overflow menu that deletes all readings of one of [years], once picked and confirmed. */
+@Composable
+private fun DeleteYearMenu(years: List<YearCount>, onDeleteYear: (Int) -> Unit) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    var confirming by rememberSaveable { mutableStateOf<Int?>(null) }
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.action_more_options))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_delete_year)) },
+                onClick = {
+                    expanded = false
+                    picking = true
+                },
+            )
+        }
+    }
+
+    if (picking) {
+        AlertDialog(
+            onDismissRequest = { picking = false },
+            title = { Text(stringResource(R.string.delete_year_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    years.forEach { (year) ->
+                        Text(
+                            year.toString(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable {
+                                    picking = false
+                                    confirming = year
+                                }
+                                .wrapContentHeight(Alignment.CenterVertically),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { picking = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
+    val confirmed = years.find { it.year == confirming }
+    if (confirmed != null) {
+        AlertDialog(
+            onDismissRequest = { confirming = null },
+            title = {
+                Text(pluralStringResource(R.plurals.delete_year_confirm_title, confirmed.readings, confirmed.readings, confirmed.year))
+            },
+            text = { Text(stringResource(R.string.delete_year_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirming = null
+                        onDeleteYear(confirmed.year)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
     }
 }
 

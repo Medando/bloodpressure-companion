@@ -20,6 +20,9 @@ class RoomReadingRepositoryTest {
         override fun observe(id: Long): Flow<ReadingEntity?> = emptyFlow()
         override suspend fun get(id: Long) = rows[id]
         override suspend fun delete(id: Long) { rows.remove(id) }
+        override suspend fun deleteBetween(fromMillis: Long, untilMillis: Long) {
+            rows.values.removeAll { it.measuredAtEpochMillis in fromMillis until untilMillis }
+        }
         override suspend fun upsert(reading: ReadingEntity): Long =
             if (reading.id in rows) {
                 rows[reading.id] = reading
@@ -55,5 +58,16 @@ class RoomReadingRepositoryTest {
 
         assertEquals(id, repository.save(reading.copy(id = id)))
         assertEquals(reading.copy(id = id), repository.get(id))
+    }
+
+    @Test
+    fun `deleteBetween deletes from the start up to the end`() = runTest {
+        val start = Instant.parse("2025-01-01T00:00:00Z")
+        val end = Instant.parse("2026-01-01T00:00:00Z")
+        val ids = listOf(start.minusMillis(1), start, end.minusMillis(1), end).map { repository.save(reading.copy(measuredAt = it)) }
+
+        repository.deleteBetween(start, end)
+
+        assertEquals(listOf(ids[0], ids[3]), dao.rows.keys.sorted())
     }
 }

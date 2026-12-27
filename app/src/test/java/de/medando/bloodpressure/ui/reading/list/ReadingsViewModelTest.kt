@@ -64,6 +64,10 @@ class ReadingsViewModelTest {
             deletionDone?.await()
             writes += "delete $id" to null
         }
+
+        override suspend fun deleteBetween(from: Instant, until: Instant) {
+            writes += "delete $from until $until" to null
+        }
     }
 
     private class FakeSettingsRepository : SettingsRepository {
@@ -295,6 +299,41 @@ class ReadingsViewModelTest {
         viewModel.undo(7)
 
         assertEquals(detailed, readings.writes.last().second)
+    }
+
+    @Test
+    fun `lists years by local time with their counts, newest first`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+
+        readings.all.value = listOf(
+            // January 1st, 00:30 in Berlin.
+            reading(4, "2025-12-31T23:30:00Z"),
+            reading(3, "2025-12-31T22:30:00Z"),
+            reading(2, "2025-06-01T10:00:00Z"),
+            reading(1, "2023-06-01T10:00:00Z"),
+        )
+
+        assertEquals(listOf(YearCount(2026, 1), YearCount(2025, 2), YearCount(2023, 1)), state.years)
+    }
+
+    @Test
+    fun `deleting a year deletes its local time range`() = runTest {
+        viewModel.deleteYear(2025)
+
+        assertEquals(listOf("delete 2024-12-31T23:00:00Z until 2025-12-31T23:00:00Z"), readings.writes.map { it.first })
+    }
+
+    @Test
+    fun `deleting a year drops the undo of a reading in it`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        readings.all.value = emptyList()
+        viewModel.delete(reading(1, "2025-12-31T22:30:00Z"))
+
+        viewModel.deleteYear(2026)
+        assertEquals(1L, state.undoableId)
+        viewModel.deleteYear(2025)
+
+        assertNull(state.undoableId)
     }
 
     private fun serializedCopy(value: Any?): Any? {

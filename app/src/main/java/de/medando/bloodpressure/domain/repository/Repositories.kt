@@ -3,6 +3,7 @@ package de.medando.bloodpressure.domain.repository
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.Settings
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
 
 interface ReadingRepository {
     /** Newest first. */
@@ -17,6 +18,8 @@ interface ReadingRepository {
      */
     suspend fun save(reading: Reading): Long
     suspend fun delete(id: Long)
+    /** Deletes readings measured from [from] inclusive to [until] exclusive. */
+    suspend fun deleteBetween(from: Instant, until: Instant)
 }
 
 interface DeviceRepository {

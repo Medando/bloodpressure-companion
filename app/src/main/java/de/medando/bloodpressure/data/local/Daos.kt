@@ -26,6 +26,10 @@ interface ReadingDao {
 
     @Query("DELETE FROM reading WHERE id = :id")
     suspend fun delete(id: Long)
+
+    /** Deletes readings measured from [fromMillis] inclusive to [untilMillis] exclusive. */
+    @Query("DELETE FROM reading WHERE measured_at >= :fromMillis AND measured_at < :untilMillis")
+    suspend fun deleteBetween(fromMillis: Long, untilMillis: Long)
 }
 
 @Dao

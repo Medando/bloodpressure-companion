@@ -52,6 +52,7 @@ class ReadingEditorViewModelTest {
         override suspend fun delete(id: Long) {
             stored.value -= id
         }
+        override suspend fun deleteBetween(from: Instant, until: Instant) = Unit
         override suspend fun save(reading: Reading): Long {
             saved += reading
             val id = reading.id.takeIf { it != 0L } ?: saved.size.toLong()
