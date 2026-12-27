@@ -7,13 +7,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -23,6 +28,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
@@ -66,6 +72,7 @@ import de.medando.bloodpressure.ui.chart.TimeLabel
 import de.medando.bloodpressure.ui.chart.timeLabelFormatter
 import de.medando.bloodpressure.ui.is24HourFormat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -431,6 +438,57 @@ class AnalysisContentTest {
         val distance = chartTab.fetchSemanticsNode().positionInRoot.y - fieldCenter
         field.performTouchInput { swipe(center, center - Offset(0f, distance + viewConfiguration.touchSlop)) }
         chartTab.assertIsDisplayed()
+    }
+
+    private fun SemanticsNodeInteraction.hasPixel(color: Color): Boolean {
+        val pixels = captureToImage().toPixelMap()
+        return (0 until pixels.width).any { x -> (0 until pixels.height).any { y -> pixels[x, y] == color } }
+    }
+
+    @Test
+    fun selectedTabStandsOutWithoutItsIndicator() {
+        setContent(loaded.copy(selection = AnalysisSelection(tab = AnalysisTab.STATISTICS)))
+        val colors = lightColorScheme()
+
+        val selected = tab(R.string.analysis_tab_statistics)
+        val unselected = tab(R.string.analysis_tab_chart)
+        assertTrue(selected.hasPixel(colors.primary))
+        assertFalse(selected.hasPixel(colors.onSurfaceVariant))
+        assertTrue(unselected.hasPixel(colors.onSurfaceVariant))
+        assertFalse(unselected.hasPixel(colors.primary))
+    }
+
+    private fun tabRow() = compose.onNode(
+        SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup) and
+            hasAnyDescendant(hasText(string(R.string.analysis_tab_chart))),
+    )
+
+    /** At font scale 2 below the app bars of a phone in landscape, the indicator at the row's bottom can be uncovered. */
+    private fun assertTabRowCanBeDraggedFullyIntoView(width: Dp) {
+        setContent(loaded, width = width, fontScale = 2f, height = 240.dp)
+        val row = tabRow().fetchSemanticsNode()
+        assertTrue(row.boundsInRoot.height < row.size.height)
+
+        // Brings the row's top where the field's center was, which leaves room below for the whole row.
+        val field = compose.onNodeWithText(string(R.string.analysis_period))
+        val fieldCenter = field.fetchSemanticsNode().let { it.positionInRoot.y + it.size.height / 2f }
+        val distance = row.positionInRoot.y - fieldCenter
+        field.performTouchInput { swipe(center, center - Offset(0f, distance + viewConfiguration.touchSlop)) }
+        val dragged = tabRow().fetchSemanticsNode()
+        assertEquals(dragged.size.height.toFloat(), dragged.boundsInRoot.height, 1f)
+    }
+
+    @Test
+    fun fixedTabRowCanBeDraggedFullyIntoViewAtLargeFont() {
+        // A landscape phone beside a navigation rail.
+        assertTabRowCanBeDraggedFullyIntoView(728.dp)
+        scrollableTabs().assertDoesNotExist()
+    }
+
+    @Test
+    fun scrollableTabRowCanBeDraggedFullyIntoViewAtLargeFont() {
+        assertTabRowCanBeDraggedFullyIntoView(320.dp)
+        scrollableTabs().assertExists()
     }
 
     @Test

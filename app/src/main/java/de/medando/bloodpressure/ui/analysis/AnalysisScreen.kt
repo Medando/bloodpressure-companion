@@ -234,6 +234,8 @@ private fun AnalysisTabs(selected: AnalysisTab, onSelect: (AnalysisTab) -> Unit)
                 selected = tab == selected,
                 onClick = { onSelect(tab) },
                 text = { Text(stringResource(tab.label)) },
+                // Shows the selection also while the indicator is scrolled out of view.
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
