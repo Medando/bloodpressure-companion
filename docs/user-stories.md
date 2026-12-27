@@ -107,6 +107,7 @@ As a user I want to see how my readings split across categories so that I know h
 **EX-1 Export a PDF report**
 As a user I want a PDF report for a period so that I can give it to my doctor.
 - Inputs: period (today, current week, last 7/30 days, current year, all, or custom from/to), time of day, paper size (A4/Letter).
+- Period and time of day are remembered, apart from the analysis's.
 - Content options (remembered): values table (+ details), max/mean/min tables, category distribution (all/sys/dia), and charts: readings, means, distribution.
 - Header shows name, date of birth (ST-2) and period.
 - The file is handed to the Android share sheet.

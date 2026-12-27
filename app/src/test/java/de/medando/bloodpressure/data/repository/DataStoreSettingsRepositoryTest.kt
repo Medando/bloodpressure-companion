@@ -65,6 +65,7 @@ class DataStoreSettingsRepositoryTest {
             AnalysisTab.DISTRIBUTION,
             ClassificationBasis.DIASTOLIC,
         ),
+        exportFilter = ReadingFilter(Period.CUSTOM, TimeOfDay.MORNING, DateRange(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31))),
         report = ReportOptions(
             paperSize = PaperSize.LETTER,
             values = false,
@@ -255,6 +256,34 @@ class DataStoreSettingsRepositoryTest {
             ),
             dataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys { it.startsWith("analysis_") },
         )
+    }
+
+    @Test
+    fun `export filter is stored apart from the analysis filter`() = scope.runTest {
+        repository.update { custom }
+
+        assertEquals(
+            mapOf(
+                "export_period" to "CUSTOM",
+                "export_time_of_day" to "MORNING",
+                "export_custom_from_epoch_day" to LocalDate.of(2026, 10, 1).toEpochDay(),
+                "export_custom_to_epoch_day" to LocalDate.of(2026, 10, 31).toEpochDay(),
+            ),
+            dataStore.data.first().asMap().mapKeys { it.key.name }.filterKeys { it.startsWith("export_") },
+        )
+
+        repository.update { it.copy(exportFilter = ReadingFilter()) }
+        assertEquals(custom.analysis, repository.settings.first().analysis)
+        assertTrue(storedKeys().none { it.startsWith("export_") })
+    }
+
+    @Test
+    fun `an export custom period without valid days falls back to the default period`() = scope.runTest {
+        dataStore.edit {
+            it[stringPreferencesKey("export_period")] = "CUSTOM"
+            it[longPreferencesKey("export_custom_from_epoch_day")] = LocalDate.of(2026, 11, 8).toEpochDay()
+        }
+        assertEquals(ReadingFilter(), repository.settings.first().exportFilter)
     }
 
     @Test

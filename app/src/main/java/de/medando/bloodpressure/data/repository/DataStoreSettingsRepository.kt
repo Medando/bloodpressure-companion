@@ -41,6 +41,7 @@ class DataStoreSettingsRepository @Inject constructor(
 
     private companion object {
         val DEFAULTS = Settings()
+        val DEFAULT_FILTER = ReadingFilter()
         const val MINUTES_PER_DAY = 24 * 60
         /** From the date picker's first year to the last year its text input can show. */
         val DATE_DAYS = LocalDate.of(1900, 1, 1).toEpochDay()..LocalDate.of(9999, 12, 31).toEpochDay()
@@ -58,12 +59,10 @@ class DataStoreSettingsRepository @Inject constructor(
         val name = stringPreferencesKey("name")
         val dateOfBirth = longPreferencesKey("date_of_birth_epoch_day")
         val disclaimerAccepted = booleanPreferencesKey("disclaimer_accepted")
-        val analysisPeriod = stringPreferencesKey("analysis_period")
-        val analysisTimeOfDay = stringPreferencesKey("analysis_time_of_day")
+        val analysisFilter = FilterKeys("analysis")
         val analysisTab = stringPreferencesKey("analysis_tab")
         val analysisBasis = stringPreferencesKey("analysis_basis")
-        val analysisCustomFrom = longPreferencesKey("analysis_custom_from_epoch_day")
-        val analysisCustomTo = longPreferencesKey("analysis_custom_to_epoch_day")
+        val exportFilter = FilterKeys("export")
         val reportPaperSize = stringPreferencesKey("report_paper_size")
         val reportValues = booleanPreferencesKey("report_values")
         val reportDetails = booleanPreferencesKey("report_details")
@@ -75,6 +74,13 @@ class DataStoreSettingsRepository @Inject constructor(
         val reportDistributionChart = booleanPreferencesKey("report_distribution_chart")
     }
 
+    private class FilterKeys(prefix: String) {
+        val period = stringPreferencesKey("${prefix}_period")
+        val timeOfDay = stringPreferencesKey("${prefix}_time_of_day")
+        val customFrom = longPreferencesKey("${prefix}_custom_from_epoch_day")
+        val customTo = longPreferencesKey("${prefix}_custom_to_epoch_day")
+    }
+
     private fun Preferences.toSettings(): Settings {
         val defaults = DEFAULTS.timesOfDay
         // Out-of-range values (e.g. from a foreign backup) fall back to the default,
@@ -83,15 +89,6 @@ class DataStoreSettingsRepository @Inject constructor(
             this[key]?.takeIf { it in 0 until MINUTES_PER_DAY }?.let { LocalTime.ofSecondOfDay(it * 60L) } ?: fallback
         val sys = this[Keys.targetSystolic]
         val dia = this[Keys.targetDiastolic]
-        val customFrom = this[Keys.analysisCustomFrom]?.takeIf { it in DATE_DAYS }
-        val customTo = this[Keys.analysisCustomTo]?.takeIf { it in DATE_DAYS }
-        val custom = if (customFrom != null && customTo != null && customFrom <= customTo) {
-            DateRange(LocalDate.ofEpochDay(customFrom), LocalDate.ofEpochDay(customTo))
-        } else {
-            null
-        }
-        // A custom period without its days falls back to the default.
-        val period = enum<Period>(Keys.analysisPeriod)?.takeIf { it != Period.CUSTOM || custom != null }
         val report = DEFAULTS.report
         return Settings(
             firstDayOfWeek = this[Keys.firstDayOfWeek]?.let { DayOfWeek.entries.getOrNull(it - 1) },
@@ -107,14 +104,11 @@ class DataStoreSettingsRepository @Inject constructor(
             dateOfBirth = this[Keys.dateOfBirth]?.takeIf { it in DATE_DAYS }?.let(LocalDate::ofEpochDay),
             disclaimerAccepted = this[Keys.disclaimerAccepted] ?: DEFAULTS.disclaimerAccepted,
             analysis = AnalysisSelection(
-                filter = ReadingFilter(
-                    period = period ?: DEFAULTS.analysis.filter.period,
-                    timeOfDay = enum<TimeOfDay>(Keys.analysisTimeOfDay),
-                    custom = custom,
-                ),
+                filter = filter(Keys.analysisFilter),
                 tab = enum<AnalysisTab>(Keys.analysisTab) ?: DEFAULTS.analysis.tab,
                 basis = enum<ClassificationBasis>(Keys.analysisBasis) ?: DEFAULTS.analysis.basis,
             ),
+            exportFilter = filter(Keys.exportFilter),
             report = ReportOptions(
                 paperSize = enum<PaperSize>(Keys.reportPaperSize),
                 values = this[Keys.reportValues] ?: report.values,
@@ -127,6 +121,19 @@ class DataStoreSettingsRepository @Inject constructor(
                 distributionChart = this[Keys.reportDistributionChart] ?: report.distributionChart,
             ),
         )
+    }
+
+    private fun Preferences.filter(keys: FilterKeys): ReadingFilter {
+        val from = this[keys.customFrom]?.takeIf { it in DATE_DAYS }
+        val to = this[keys.customTo]?.takeIf { it in DATE_DAYS }
+        val custom = if (from != null && to != null && from <= to) {
+            DateRange(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to))
+        } else {
+            null
+        }
+        // A custom period without its days falls back to the default.
+        val period = enum<Period>(keys.period)?.takeIf { it != Period.CUSTOM || custom != null }
+        return ReadingFilter(period ?: DEFAULT_FILTER.period, enum<TimeOfDay>(keys.timeOfDay), custom)
     }
 
     /** `null` if absent or unknown. */
@@ -151,12 +158,16 @@ class DataStoreSettingsRepository @Inject constructor(
         set(Keys.name, s.name?.trim()?.takeIf { it.isNotEmpty() })
         set(Keys.dateOfBirth, s.dateOfBirth?.toEpochDay())
         set(Keys.disclaimerAccepted, s.disclaimerAccepted.takeIf { it != DEFAULTS.disclaimerAccepted })
-        set(Keys.analysisPeriod, s.analysis.filter.period.takeIf { it != DEFAULTS.analysis.filter.period }?.name)
-        set(Keys.analysisTimeOfDay, s.analysis.filter.timeOfDay?.name)
+        fun filter(keys: FilterKeys, f: ReadingFilter) {
+            set(keys.period, f.period.takeIf { it != DEFAULT_FILTER.period }?.name)
+            set(keys.timeOfDay, f.timeOfDay?.name)
+            set(keys.customFrom, f.custom?.first?.toEpochDay())
+            set(keys.customTo, f.custom?.last?.toEpochDay())
+        }
+        filter(Keys.analysisFilter, s.analysis.filter)
         set(Keys.analysisTab, s.analysis.tab.takeIf { it != DEFAULTS.analysis.tab }?.name)
         set(Keys.analysisBasis, s.analysis.basis.takeIf { it != DEFAULTS.analysis.basis }?.name)
-        set(Keys.analysisCustomFrom, s.analysis.filter.custom?.first?.toEpochDay())
-        set(Keys.analysisCustomTo, s.analysis.filter.custom?.last?.toEpochDay())
+        filter(Keys.exportFilter, s.exportFilter)
         val report = DEFAULTS.report
         fun flag(value: Boolean, default: Boolean) = value.takeIf { it != default }
         set(Keys.reportPaperSize, s.report.paperSize?.name)

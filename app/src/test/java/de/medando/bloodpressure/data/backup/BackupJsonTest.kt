@@ -64,6 +64,7 @@ class BackupJsonTest {
             tab = AnalysisTab.DISTRIBUTION,
             basis = ClassificationBasis.DIASTOLIC,
         ),
+        exportFilter = ReadingFilter(Period.TODAY, TimeOfDay.MORNING),
         // Every value differs from the default.
         report = ReportOptions(
             paperSize = PaperSize.LETTER,
@@ -127,11 +128,12 @@ class BackupJsonTest {
     }
 
     @Test
-    fun `leaves out the disclaimer and the analysis selection`() {
+    fun `leaves out the disclaimer and the analysis and export filters`() {
         val encoded = encodeBackup(backup)
 
         assertFalse("disclaimer" in encoded)
         assertFalse("analysis" in encoded)
+        assertFalse("exportFilter" in encoded)
     }
 
     private companion object {

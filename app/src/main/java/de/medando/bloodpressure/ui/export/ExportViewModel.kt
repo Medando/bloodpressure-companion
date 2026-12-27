@@ -1,6 +1,5 @@
 package de.medando.bloodpressure.ui.export
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -78,10 +77,8 @@ private data class ExportProgress(
     val isFailed: Boolean = false,
 )
 
-/** The filter lives in the [SavedStateHandle]: it survives process death but not a new launch. */
 @HiltViewModel
 class ExportViewModel @Inject constructor(
-    private val savedStateHandle: SavedStateHandle,
     private val settings: SettingsRepository,
     readings: ReadingRepository,
     private val exporter: ReadingExporter,
@@ -91,16 +88,6 @@ class ExportViewModel @Inject constructor(
     @DefaultDispatcher dispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val filter = combine(
-        savedStateHandle.getStateFlow(KEY_PERIOD, ReadingFilter().period),
-        savedStateHandle.getStateFlow<TimeOfDay?>(KEY_TIME_OF_DAY, null),
-        savedStateHandle.getStateFlow<Long?>(KEY_CUSTOM_FROM, null),
-        savedStateHandle.getStateFlow<Long?>(KEY_CUSTOM_TO, null),
-    ) { period, timeOfDay, from, to ->
-        val custom = if (from != null && to != null) DateRange(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(to)) else null
-        ReadingFilter(period, timeOfDay, custom)
-    }
-
     private val progress = MutableStateFlow(ExportProgress())
 
     /** Counts visits of the screen; recreating it, e.g. on rotation, stays within one. */
@@ -108,7 +95,8 @@ class ExportViewModel @Inject constructor(
     private var isVisiting = false
 
     private val selected =
-        combine(filter, settings.settings, readings.observeAll(), dayChanges(clock, zone)) { filter, settings, all, _ ->
+        combine(settings.settings, readings.observeAll(), dayChanges(clock, zone)) { settings, all, _ ->
+            val filter = settings.exportFilter
             val zone = zone.get()
             val locale = locale.get()
             val today = LocalDate.ofInstant(clock.instant(), zone)
@@ -140,20 +128,16 @@ class ExportViewModel @Inject constructor(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ExportUiState())
 
-    fun onPeriodChange(period: Period) {
-        savedStateHandle[KEY_PERIOD] = period
-    }
+    fun onPeriodChange(period: Period) = updateFilter { it.copy(period = period) }
 
     /** `null` is any time of day. */
-    fun onTimeOfDayChange(timeOfDay: TimeOfDay?) {
-        savedStateHandle[KEY_TIME_OF_DAY] = timeOfDay
-    }
+    fun onTimeOfDayChange(timeOfDay: TimeOfDay?) = updateFilter { it.copy(timeOfDay = timeOfDay) }
 
     /** Selects [Period.CUSTOM] with [range]. */
-    fun onCustomPeriodChange(range: DateRange) {
-        savedStateHandle[KEY_CUSTOM_FROM] = range.first.toEpochDay()
-        savedStateHandle[KEY_CUSTOM_TO] = range.last.toEpochDay()
-        savedStateHandle[KEY_PERIOD] = Period.CUSTOM
+    fun onCustomPeriodChange(range: DateRange) = updateFilter { it.withCustom(range) }
+
+    private fun updateFilter(transform: (ReadingFilter) -> ReadingFilter) {
+        viewModelScope.launch { settings.update { it.copy(exportFilter = transform(it.exportFilter)) } }
     }
 
     /** Applied to the stored options, so quick changes in a row all count. */
@@ -231,11 +215,4 @@ class ExportViewModel @Inject constructor(
     fun onShared() = progress.update { it.copy(share = null) }
 
     fun onFailureShown() = progress.update { it.copy(isFailed = false) }
-
-    private companion object {
-        const val KEY_PERIOD = "period"
-        const val KEY_TIME_OF_DAY = "timeOfDay"
-        const val KEY_CUSTOM_FROM = "customFrom"
-        const val KEY_CUSTOM_TO = "customTo"
-    }
 }

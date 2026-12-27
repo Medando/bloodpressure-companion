@@ -1,6 +1,5 @@
 package de.medando.bloodpressure.ui.export
 
-import androidx.lifecycle.SavedStateHandle
 import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Guideline
@@ -113,13 +112,12 @@ class ExportViewModelTest {
     private val settings = FakeSettingsRepository(Settings())
     private val readings = FakeReadingRepository(listOf(tonight, thisMorning, sunday, lastMonth))
     private val exporter = FakeExporter()
-    private val savedStateHandle = SavedStateHandle()
     private lateinit var viewModel: ExportViewModel
 
     private var locale = Locale.GERMANY
 
-    private fun newViewModel(handle: SavedStateHandle = savedStateHandle) = ExportViewModel(
-        handle, settings, readings, exporter, VirtualClock(at("2026-11-28T22:00")), { zone }, { locale },
+    private fun newViewModel() = ExportViewModel(
+        settings, readings, exporter, VirtualClock(at("2026-11-28T22:00")), { zone }, { locale },
         dispatcher,
     )
 
@@ -165,16 +163,20 @@ class ExportViewModelTest {
     }
 
     @Test
-    fun `filter survives process death but leaves the analysis filter alone`() = test {
+    fun `filter is stored apart from the analysis filter`() = test {
         viewModel.onPeriodChange(Period.TODAY)
         viewModel.onTimeOfDayChange(TimeOfDay.MORNING)
 
-        viewModel = newViewModel(SavedStateHandle(savedStateHandle.keys().associateWith { savedStateHandle[it] }))
+        viewModel = newViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
 
+        assertEquals(ReadingFilter(Period.TODAY, TimeOfDay.MORNING), settings.settings.value.exportFilter)
         assertEquals(ReadingFilter(Period.TODAY, TimeOfDay.MORNING), state.filter)
         assertEquals(listOf(thisMorning), state.readings)
         assertEquals(ReadingFilter(), settings.settings.value.analysis.filter)
+
+        settings.update { it.copy(analysis = it.analysis.copy(filter = ReadingFilter(Period.ALL))) }
+        assertEquals(ReadingFilter(Period.TODAY, TimeOfDay.MORNING), state.filter)
     }
 
     @Test
@@ -318,15 +320,16 @@ class ExportViewModelTest {
     }
 
     @Test
-    fun `custom period selects its days and survives process death`() = test {
+    fun `custom period selects its days and is stored`() = test {
         val days = DateRange(LocalDate.parse("2026-11-22"), LocalDate.parse("2026-11-27"))
         viewModel.onCustomPeriodChange(days)
 
         assertEquals(ReadingFilter(Period.CUSTOM, custom = days), state.filter)
         assertEquals(listOf(sunday), state.readings)
 
-        viewModel = newViewModel(SavedStateHandle(savedStateHandle.keys().associateWith { savedStateHandle[it] }))
+        viewModel = newViewModel()
         backgroundScope.launch { viewModel.uiState.collect {} }
+        assertEquals(ReadingFilter(Period.CUSTOM, custom = days), settings.settings.value.exportFilter)
         assertEquals(ReadingFilter(Period.CUSTOM, custom = days), state.filter)
 
         // The days stay for the picker while another period is selected.

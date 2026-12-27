@@ -17,6 +17,8 @@ data class Settings(
     val dateOfBirth: LocalDate? = null,
     val disclaimerAccepted: Boolean = false,
     val analysis: AnalysisSelection = AnalysisSelection(),
+    /** The Export tab's filter, separate from [analysis]. */
+    val exportFilter: ReadingFilter = ReadingFilter(),
     val report: ReportOptions = ReportOptions(),
 )
 

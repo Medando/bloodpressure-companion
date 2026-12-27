@@ -5,7 +5,7 @@ import java.time.LocalDate
 
 /**
  * The user's data and settings, without [Settings.disclaimerAccepted], which is confirmed on each phone, and
- * [Settings.analysis], which is screen state.
+ * [Settings.analysis] and [Settings.exportFilter], which are screen state.
  */
 data class Backup(
     val createdAt: Instant,
