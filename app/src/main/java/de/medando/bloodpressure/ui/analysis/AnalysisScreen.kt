@@ -50,6 +50,7 @@ import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.ui.TopBarTitle
 import kotlin.math.roundToInt
 
 /** Stateful entry point: wires the ViewModel to [AnalysisContent]. */
@@ -84,7 +85,7 @@ fun AnalysisContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.nav_analysis)) },
+                title = { TopBarTitle(stringResource(R.string.nav_analysis)) },
                 actions = {
                     if (uiState.hasFullScreen) {
                         IconButton(onClick = { fullScreen = uiState.selection.tab }) {

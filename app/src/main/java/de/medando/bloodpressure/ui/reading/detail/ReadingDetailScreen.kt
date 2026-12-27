@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.reading.label
 import de.medando.bloodpressure.ui.reading.list.ReadingItem
 import de.medando.bloodpressure.ui.reading.list.band
@@ -89,7 +90,7 @@ fun ReadingDetailContent(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.reading_detail_title)) },
+                title = { TopBarTitle(stringResource(R.string.reading_detail_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.action_back))

@@ -55,6 +55,7 @@ import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReportOptions
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.analysis.BasisToggles
 import de.medando.bloodpressure.ui.analysis.ReadingFilterFields
 import de.medando.bloodpressure.ui.openShareSheet
@@ -113,7 +114,7 @@ fun ExportContent(
     }
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.nav_export)) }) },
+        topBar = { TopAppBar(title = { TopBarTitle(stringResource(R.string.nav_export)) }) },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         if (!uiState.isLoaded) return@Scaffold

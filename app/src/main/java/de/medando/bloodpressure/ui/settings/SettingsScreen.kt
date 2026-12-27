@@ -87,6 +87,7 @@ import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.TimePickerModeToggle
+import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.openShareSheet
 import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
@@ -221,7 +222,7 @@ fun SettingsContent(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.nav_settings)) }, scrollBehavior = scrollBehavior)
+            TopAppBar(title = { TopBarTitle(stringResource(R.string.nav_settings)) }, scrollBehavior = scrollBehavior)
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->

@@ -60,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.Category
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
 import java.time.LocalDateTime
@@ -126,7 +127,7 @@ fun ReadingsContent(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.nav_readings)) }, scrollBehavior = scrollBehavior)
+            TopAppBar(title = { TopBarTitle(stringResource(R.string.nav_readings)) }, scrollBehavior = scrollBehavior)
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddReading) {

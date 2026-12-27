@@ -58,6 +58,7 @@ import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.dateRangeFormatter
 import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.toPickerMillis
@@ -84,7 +85,7 @@ internal fun AnalysisFullScreen(
                 TopAppBar(
                     title = {
                         Column {
-                            Text(title)
+                            TopBarTitle(title)
                             Text(
                                 selection,
                                 style = MaterialTheme.typography.bodyMedium,
