@@ -167,7 +167,7 @@ private fun Summary(item: ReadingItem) {
                 Text(
                     stringResource(R.string.readings_above_target),
                     style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.secondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }

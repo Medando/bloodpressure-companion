@@ -248,7 +248,7 @@ private fun SelectedReading(
                         stringResource(R.string.readings_above_target),
                         modifier = Modifier.padding(start = 8.dp),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
