@@ -3,6 +3,7 @@ package de.medando.bloodpressure.ui.analysis
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.MaterialTheme
@@ -104,6 +105,7 @@ class AnalysisContentTest {
         width: Dp? = null,
         fontScale: Float? = null,
         height: Dp? = null,
+        top: Dp = 0.dp,
     ) {
         contentWidth = width
         var uiState by mutableStateOf(initial)
@@ -120,6 +122,7 @@ class AnalysisContentTest {
                 MaterialTheme {
                     AnalysisContent(
                         modifier = Modifier
+                            .padding(top = top)
                             .then(contentWidth?.let { Modifier.requiredWidth(it) } ?: Modifier)
                             .then(height?.let { Modifier.requiredHeight(it) } ?: Modifier),
                         uiState = uiState,
@@ -206,6 +209,20 @@ class AnalysisContentTest {
         assertEquals(listOf("period CURRENT_YEAR"), events)
         compose.onNode(isPopup()).assertDoesNotExist()
         compose.onNodeWithText(string(R.string.period_current_year)).assertExists()
+    }
+
+    @Test
+    fun periodMenuShowsAllPeriodsWithTooLittleRoomAboveAndBelowTheField() {
+        // Moves the field to the middle of the window, as in landscape.
+        setContent(loaded, top = (compose.activity.resources.configuration.screenHeightDp / 2).dp - 120.dp)
+
+        compose.onNodeWithText(string(R.string.analysis_period)).performClick()
+        Period.entries.forEach { menuItem(it.label).assertIsDisplayed() }
+        assertEquals(
+            fieldBounds(R.string.analysis_period).width,
+            menuItem(R.string.period_today).fetchSemanticsNode().size.width.toFloat(),
+            1f,
+        )
     }
 
     @Test
