@@ -1,9 +1,11 @@
 package de.medando.bloodpressure.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
@@ -13,12 +15,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import androidx.window.core.layout.WindowSizeClass
 import de.medando.bloodpressure.ui.analysis.AnalysisScreen
 import de.medando.bloodpressure.ui.device.DevicesScreen
 import de.medando.bloodpressure.ui.export.ExportScreen
@@ -40,9 +48,9 @@ import de.medando.bloodpressure.ui.settings.SettingsScreen
 @Composable
 fun BloodPressureApp() {
     val navigation = rememberNavigationState()
-    // Bar on phones, rail on larger windows; hidden on detail screens.
+    // Hidden on detail screens.
     val layoutType = if (navigation.isAtTopLevel) {
-        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfoV2())
+        navigationSuiteType(currentWindowAdaptiveInfoV2())
     } else {
         NavigationSuiteType.None
     }
@@ -58,7 +66,12 @@ fun BloodPressureApp() {
                     selected = destination == navigation.topLevel,
                     onClick = { navigation.select(destination) },
                     icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-                    label = { NavigationLabel(stringResource(destination.label)) },
+                    label = {
+                        NavigationLabel(
+                            text = stringResource(destination.label),
+                            inRail = layoutType == NavigationSuiteType.NavigationRail,
+                        )
+                    },
                 )
             }
         },
@@ -105,16 +118,54 @@ fun BloodPressureApp() {
 }
 
 /**
+ * Bar on phones in portrait, rail on larger windows and wherever the height is compact
+ * (phones in landscape), where the default would keep the bar.
+ */
+internal fun navigationSuiteType(adaptiveInfo: WindowAdaptiveInfo): NavigationSuiteType =
+    if (adaptiveInfo.windowSizeClass.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)) {
+        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(adaptiveInfo)
+    } else {
+        NavigationSuiteType.NavigationRail
+    }
+
+/** Room for the longest label (DE "Einstellungen") at its smallest size, without ellipsis. */
+private val RAIL_LABEL_MAX_WIDTH = 96.dp
+
+/**
+ * Largest font scale for rail labels, so four items fit the height of a phone in landscape.
+ * Approximate: with nonlinear font scaling the actual size can differ a little.
+ */
+private const val RAIL_LABEL_MAX_FONT_SCALE = 1.5f
+
+/**
  * One line, shrunk to fit at large font scales instead of breaking inside a word.
  * At most halved, so at font scale 2.0 never smaller than at 1.0; ellipsized beyond that.
+ * The rail would grow with its labels in both directions: in every rail (tablets too) they are
+ * capped in width and size, and the line height follows the text size.
  */
 @Composable
-internal fun NavigationLabel(text: String) {
-    val fontSize = LocalTextStyle.current.fontSize
+internal fun NavigationLabel(text: String, inRail: Boolean = false) {
+    val style = LocalTextStyle.current
+    val fontSize = style.fontSize
+    val minFontSize = fontSize / 2
+    // Both in sp, so their ratio gives the line height in em; otherwise the style stays as it is.
+    val labelStyle = if (inRail && style.lineHeight.isSp && fontSize.isSp) {
+        style.copy(lineHeight = (style.lineHeight.value / fontSize.value).em)
+    } else {
+        style
+    }
+    val fontScale = LocalDensity.current.fontScale
+    val maxFontSize = if (inRail && fontScale > RAIL_LABEL_MAX_FONT_SCALE) {
+        (fontSize * (RAIL_LABEL_MAX_FONT_SCALE / fontScale)).value.coerceAtLeast(minFontSize.value).sp
+    } else {
+        fontSize
+    }
     Text(
         text = text,
+        modifier = if (inRail) Modifier.widthIn(max = RAIL_LABEL_MAX_WIDTH) else Modifier,
+        style = labelStyle,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(minFontSize = fontSize / 2, maxFontSize = fontSize),
+        autoSize = TextAutoSize.StepBased(minFontSize = minFontSize, maxFontSize = maxFontSize),
     )
 }
