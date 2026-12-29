@@ -2,7 +2,6 @@ package de.medando.bloodpressure.ui.analysis
 
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
 import android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -57,12 +56,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.dateRangeFormatter
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.ui.TopBarTitle
-import de.medando.bloodpressure.ui.dateRangeFormatter
 import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.toPickerMillis
 import java.time.format.DateTimeFormatter
@@ -348,27 +348,3 @@ private fun <T> SelectionField(
         }
     }
 }
-
-@get:StringRes
-internal val Period.label: Int
-    get() = when (this) {
-        Period.TODAY -> R.string.period_today
-        Period.CURRENT_WEEK -> R.string.period_current_week
-        Period.LAST_7_DAYS -> R.string.period_last_7_days
-        Period.CURRENT_MONTH -> R.string.period_current_month
-        Period.LAST_30_DAYS -> R.string.period_last_30_days
-        Period.CURRENT_YEAR -> R.string.period_current_year
-        Period.LAST_365_DAYS -> R.string.period_last_365_days
-        Period.ALL -> R.string.period_all
-        Period.CUSTOM -> R.string.period_custom
-    }
-
-@get:StringRes
-internal val TimeOfDay?.label: Int
-    get() = when (this) {
-        null -> R.string.time_of_day_all
-        TimeOfDay.MORNING -> R.string.time_of_day_morning
-        TimeOfDay.AFTERNOON -> R.string.time_of_day_afternoon
-        TimeOfDay.EVENING -> R.string.time_of_day_evening
-        TimeOfDay.NIGHT -> R.string.time_of_day_night
-    }

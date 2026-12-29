@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.CHART_MIN_READINGS
 import de.medando.bloodpressure.domain.model.ClassificationBasis

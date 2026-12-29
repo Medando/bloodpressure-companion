@@ -1,4 +1,4 @@
-package de.medando.bloodpressure.ui.chart
+package de.medando.bloodpressure.common
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -43,10 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.band
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.ui.TopBarTitle
-import de.medando.bloodpressure.ui.reading.label
 import de.medando.bloodpressure.ui.reading.list.ReadingItem
-import de.medando.bloodpressure.ui.reading.list.band
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
 import java.time.LocalDateTime

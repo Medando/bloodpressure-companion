@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.instantFormatter
 import de.medando.bloodpressure.domain.model.CHART_MIN_READINGS
 import de.medando.bloodpressure.domain.model.CHART_VALUES
 import de.medando.bloodpressure.domain.model.Reading
@@ -46,7 +47,6 @@ import de.medando.bloodpressure.ui.chart.TimeChart
 import de.medando.bloodpressure.ui.chart.TimeSeries
 import de.medando.bloodpressure.ui.chart.ValueBand
 import de.medando.bloodpressure.ui.chart.ValueLine
-import de.medando.bloodpressure.ui.chart.instantFormatter
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import java.time.DayOfWeek
 import java.time.Instant

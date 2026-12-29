@@ -27,6 +27,12 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import de.medando.bloodpressure.common.TimeAxis
+import de.medando.bloodpressure.common.TimeLabel
+import de.medando.bloodpressure.common.ValueAxis
+import de.medando.bloodpressure.common.labelLefts
+import de.medando.bloodpressure.common.labelsFit
+import de.medando.bloodpressure.common.timeLabelFormatter
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
@@ -158,16 +164,6 @@ internal fun nextSelection(positions: List<Float>, x: Float, selected: Int?, rea
     if (selected !in cluster) return cluster.first()
     return cluster.getOrNull(cluster.indexOf(selected) + 1)
 }
-
-/** Left edges of labels centred on [centers], each kept within 0 to [width]. */
-internal fun labelLefts(centers: List<Float>, labelWidths: List<Float>, width: Float): List<Float> =
-    centers.zip(labelWidths) { center, labelWidth ->
-        (center - labelWidth / 2f).coerceIn(0f, (width - labelWidth).coerceAtLeast(0f))
-    }
-
-/** Whether labels at [lefts] keep at least [gap] between neighbours. */
-internal fun labelsFit(lefts: List<Float>, labelWidths: List<Float>, gap: Float): Boolean =
-    lefts.indices.drop(1).all { lefts[it] - (lefts[it - 1] + labelWidths[it - 1]) >= gap }
 
 /** The last layout, reused while size and density stay the same. Not state: reading it causes no recomposition. */
 private class LayoutCache {

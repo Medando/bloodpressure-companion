@@ -76,6 +76,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.BACKUP_MIME_TYPE
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Settings
@@ -823,14 +824,6 @@ private fun firstDayLabel(day: DayOfWeek?, systemFirstDay: DayOfWeek, locale: Lo
         stringResource(R.string.settings_first_day_of_week_system, systemFirstDay.displayName(locale))
     } else {
         day.displayName(locale)
-    }
-
-@get:StringRes
-internal val Guideline.label: Int
-    get() = when (this) {
-        Guideline.ESC_2024 -> R.string.guideline_esc_2024
-        Guideline.ESH_2023 -> R.string.guideline_esh_2023
-        Guideline.AHA_ACC_2025 -> R.string.guideline_aha_acc_2025
     }
 
 @get:StringRes

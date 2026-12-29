@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.res.Configuration
 import dagger.hilt.android.qualifiers.ApplicationContext
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.ReportRequest
 import de.medando.bloodpressure.domain.repository.ExportedFile
 import de.medando.bloodpressure.domain.repository.ReadingExporter
-import de.medando.bloodpressure.ui.reading.label
 import java.time.Clock
 import java.time.LocalDate
 import java.time.ZoneId

@@ -27,6 +27,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.label
+import de.medando.bloodpressure.common.shortName
 import de.medando.bloodpressure.domain.model.GroupStatistics
 import de.medando.bloodpressure.domain.model.Statistics
 import de.medando.bloodpressure.domain.model.TimeOfDay
@@ -36,8 +38,6 @@ import de.medando.bloodpressure.ui.chart.ChartLegend
 import de.medando.bloodpressure.ui.chart.RangeChart
 import de.medando.bloodpressure.ui.chart.RangeSeries
 import java.time.DayOfWeek
-import java.time.format.TextStyle
-import java.util.Locale
 
 /** Tables of max, mean and min by time of day and in total, then the weekday chart. */
 @Composable
@@ -220,9 +220,5 @@ private fun WeekdayChart(
         )
     }
 }
-
-/** Capitalised, as standalone weekday names are lowercase in many languages. */
-internal fun DayOfWeek.shortName(locale: Locale): String =
-    getDisplayName(TextStyle.SHORT_STANDALONE, locale).replaceFirstChar { it.titlecase(locale) }
 
 private const val LABEL_WEIGHT = 1.5f

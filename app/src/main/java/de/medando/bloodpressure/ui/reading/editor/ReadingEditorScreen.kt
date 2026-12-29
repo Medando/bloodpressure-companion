@@ -76,13 +76,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.ui.TimePickerModeToggle
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.pickerMillisToDate
-import de.medando.bloodpressure.ui.reading.label
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
 import de.medando.bloodpressure.ui.toPickerMillis

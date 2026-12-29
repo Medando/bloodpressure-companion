@@ -1,4 +1,4 @@
-package de.medando.bloodpressure.ui.chart
+package de.medando.bloodpressure.common
 
 import android.icu.text.DateFormat
 import android.icu.util.TimeZone

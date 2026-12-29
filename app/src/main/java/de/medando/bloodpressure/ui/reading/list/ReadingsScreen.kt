@@ -2,7 +2,6 @@ package de.medando.bloodpressure.ui.reading.list
 
 import android.icu.text.DateFormat
 import android.icu.util.TimeZone
-import androidx.annotation.ColorRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
-import de.medando.bloodpressure.domain.model.Category
+import de.medando.bloodpressure.common.band
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
@@ -422,19 +421,3 @@ private fun skeletonFormatter(skeleton: String, locale: Locale): (LocalDateTime)
     val format = DateFormat.getInstanceForSkeleton(skeleton, locale).apply { timeZone = TimeZone.GMT_ZONE }
     return { dateTime -> format.format(Date.from(dateTime.toInstant(ZoneOffset.UTC))) }
 }
-
-/**
- * Bands group categories of similar severity across guidelines, e.g. ESH grade 1 and AHA/ACC stage 1 share one,
- * though their thresholds differ. Within a guideline every category has its own band.
- */
-@get:ColorRes
-internal val Category.band: Int
-    get() = when (this) {
-        Category.LOW -> R.color.category_low
-        Category.OPTIMAL -> R.color.category_optimal
-        Category.NON_ELEVATED, Category.NORMAL -> R.color.category_normal
-        Category.ELEVATED, Category.HIGH_NORMAL -> R.color.category_elevated
-        Category.GRADE_1, Category.STAGE_1 -> R.color.category_raised
-        Category.HYPERTENSION, Category.GRADE_2, Category.STAGE_2 -> R.color.category_high
-        Category.GRADE_3, Category.SEVERE -> R.color.category_severe
-    }

@@ -31,13 +31,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.band
+import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.Distribution
 import de.medando.bloodpressure.domain.model.classificationBasis
 import de.medando.bloodpressure.domain.model.considersDiastolic
 import de.medando.bloodpressure.domain.model.considersSystolic
-import de.medando.bloodpressure.ui.reading.label
-import de.medando.bloodpressure.ui.reading.list.band
 
 /** Toggles for the values to categorize on, then the pie chart and a table of every category of the guideline. */
 @Composable

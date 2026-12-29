@@ -23,6 +23,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import de.medando.bloodpressure.common.ValueAxis
 import de.medando.bloodpressure.domain.model.ValueStatistics
 
 /** One value per category, `null` where the category has none. */

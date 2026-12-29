@@ -1,4 +1,4 @@
-package de.medando.bloodpressure.ui.chart
+package de.medando.bloodpressure.common
 
 /** Evenly spaced round ticks; the first and last bound the axis. */
 data class ValueAxis(val ticks: List<Int>) {

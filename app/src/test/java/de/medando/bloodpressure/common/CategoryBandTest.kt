@@ -1,4 +1,4 @@
-package de.medando.bloodpressure.ui.reading.list
+package de.medando.bloodpressure.common
 
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.Guideline

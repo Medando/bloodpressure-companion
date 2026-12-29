@@ -55,6 +55,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
+import de.medando.bloodpressure.common.TimeLabel
+import de.medando.bloodpressure.common.label
+import de.medando.bloodpressure.common.timeLabelFormatter
 import de.medando.bloodpressure.domain.model.AnalysisSelection
 import de.medando.bloodpressure.domain.model.AnalysisTab
 import de.medando.bloodpressure.domain.model.ClassificationBasis
@@ -68,8 +71,6 @@ import de.medando.bloodpressure.domain.model.Statistics
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
-import de.medando.bloodpressure.ui.chart.TimeLabel
-import de.medando.bloodpressure.ui.chart.timeLabelFormatter
 import de.medando.bloodpressure.ui.is24HourFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

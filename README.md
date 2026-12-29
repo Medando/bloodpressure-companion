@@ -23,7 +23,7 @@ Single module, Kotlin, Jetpack Compose, min SDK 36 (Android 16).
 | Domain | `domain` | Models, repository interfaces |
 | Data | `data` | Room (readings, devices), DataStore (settings), repository implementations |
 
-Dependencies are wired with Hilt (`di`). Versions live in `gradle/libs.versions.toml`.
+Chart axes, label mappings and formatters shared by `ui` and `data` live in `common`. Dependencies are wired with Hilt (`di`). Versions live in `gradle/libs.versions.toml`.
 
 ## License
 
