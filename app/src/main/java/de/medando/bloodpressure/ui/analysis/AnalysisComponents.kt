@@ -10,20 +10,15 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -39,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -62,6 +56,7 @@ import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReadingFilter
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.ui.DropdownField
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.pickerMillisToDate
 import de.medando.bloodpressure.ui.toPickerMillis
@@ -312,39 +307,17 @@ private fun <T> SelectionField(
     onExpandedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var fieldWidth by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
-    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = onExpandedChange, modifier = modifier) {
-        OutlinedTextField(
-            value = value,
-            onValueChange = {},
-            modifier = Modifier
-                .fillMaxWidth()
-                .onSizeChanged { fieldWidth = with(density) { it.width.toDp() } }
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            singleLine = true,
-        )
-        // Not ExposedDropdownMenu: that gets only the room above or below the field, a sliver in a short window such
-        // as a phone in landscape. This one may cover the field.
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { onExpandedChange(false) },
-            modifier = Modifier.width(fieldWidth),
-        ) {
-            options.forEach { option ->
-                DropdownMenuItem(
-                    text = { Text(optionLabel(option)) },
-                    onClick = {
-                        onExpandedChange(false)
-                        onSelect(option)
-                    },
-                    modifier = Modifier.semantics { this.selected = option == selected },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
+    DropdownField(label, value, expanded, onExpandedChange, modifier) {
+        options.forEach { option ->
+            DropdownMenuItem(
+                text = { Text(optionLabel(option)) },
+                onClick = {
+                    onExpandedChange(false)
+                    onSelect(option)
+                },
+                modifier = Modifier.semantics { this.selected = option == selected },
+                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+            )
         }
     }
 }

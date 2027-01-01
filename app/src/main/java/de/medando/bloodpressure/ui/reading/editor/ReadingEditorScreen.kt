@@ -23,8 +23,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuAnchorType
-import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -81,6 +79,7 @@ import de.medando.bloodpressure.common.label
 import de.medando.bloodpressure.domain.model.BodyPosition
 import de.medando.bloodpressure.domain.model.MeasurementSite
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.ui.DropdownField
 import de.medando.bloodpressure.ui.TimePickerModeToggle
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.pickerMillisToDate
@@ -447,58 +446,47 @@ private fun <T> ChoiceInput(
     onAction: () -> Unit = {},
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    ExposedDropdownMenuBox(
+    DropdownField(
+        label = label,
+        value = selected?.let { optionLabel(it) }.orEmpty(),
         expanded = expanded,
         onExpandedChange = { expanded = it },
         modifier = modifier.padding(bottom = 16.dp),
     ) {
-        OutlinedTextField(
-            value = selected?.let { optionLabel(it) }.orEmpty(),
-            onValueChange = {},
-            modifier = Modifier
-                .fillMaxWidth()
-                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-            readOnly = true,
-            label = { Text(label) },
-            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
-            singleLine = true,
+        val noneDescription = stringResource(R.string.option_none_description)
+        ChoiceItem(
+            text = {
+                Text(
+                    stringResource(R.string.option_none),
+                    Modifier.clearAndSetSemantics { contentDescription = noneDescription },
+                )
+            },
+            isSelected = selected == null,
+            onClick = {
+                expanded = false
+                onSelect(null)
+            },
         )
-        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            val noneDescription = stringResource(R.string.option_none_description)
+        options.forEach { option ->
             ChoiceItem(
-                text = {
-                    Text(
-                        stringResource(R.string.option_none),
-                        Modifier.clearAndSetSemantics { contentDescription = noneDescription },
-                    )
-                },
-                isSelected = selected == null,
+                text = { Text(optionLabel(option)) },
+                isSelected = option == selected,
                 onClick = {
                     expanded = false
-                    onSelect(null)
+                    onSelect(option)
                 },
             )
-            options.forEach { option ->
-                ChoiceItem(
-                    text = { Text(optionLabel(option)) },
-                    isSelected = option == selected,
-                    onClick = {
-                        expanded = false
-                        onSelect(option)
-                    },
-                )
-            }
-            if (action != null) {
-                HorizontalDivider()
-                DropdownMenuItem(
-                    text = { Text(action) },
-                    onClick = {
-                        expanded = false
-                        onAction()
-                    },
-                    contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
-                )
-            }
+        }
+        if (action != null) {
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(action) },
+                onClick = {
+                    expanded = false
+                    onAction()
+                },
+                contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
+            )
         }
     }
 }

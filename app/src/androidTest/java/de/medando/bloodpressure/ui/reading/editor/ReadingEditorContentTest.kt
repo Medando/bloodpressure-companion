@@ -2,6 +2,8 @@ package de.medando.bloodpressure.ui.reading.editor
 
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -9,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.Role
@@ -16,6 +19,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -36,6 +40,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.domain.model.BodyPosition
@@ -64,8 +70,8 @@ class ReadingEditorContentTest {
 
     private fun valueField(@StringRes label: Int) = compose.onNode(hasSetTextAction() and hasText(string(label)))
 
-    private fun setContent(uiState: ReadingEditorUiState = defaultState) {
-        compose.setContent { Content(uiState) }
+    private fun setContent(uiState: ReadingEditorUiState = defaultState, bottom: Dp = 0.dp) {
+        compose.setContent { Box(Modifier.padding(bottom = bottom)) { Content(uiState) } }
     }
 
     @Composable
@@ -347,6 +353,27 @@ class ReadingEditorContentTest {
 
         compose.onNode(hasText("Cuff") and isSelected()).assertExists()
         compose.onNodeWithText("Omron").assertIsNotSelected()
+    }
+
+    @Test
+    fun deviceMenuShowsAllItemsWithTooLittleRoomAboveAndBelowTheField() {
+        val devices = (1..9).map { "Device $it" }
+        // Scrolling the field into view puts it in the middle of the window, as in landscape.
+        setContent(
+            defaultState.copy(devices = devices, isEditing = true),
+            bottom = (compose.activity.resources.configuration.screenHeightDp / 2).dp,
+        )
+        val field = compose.onNodeWithText(string(R.string.field_device)).performScrollTo()
+
+        field.performClick()
+
+        compose.onNodeWithContentDescription(string(R.string.option_none_description)).assertIsDisplayed()
+        (devices + string(R.string.action_manage_devices)).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+        assertEquals(
+            field.fetchSemanticsNode().size.width.toFloat(),
+            compose.onNodeWithText(devices.first()).fetchSemanticsNode().size.width.toFloat(),
+            1f,
+        )
     }
 
     @Test
