@@ -94,4 +94,79 @@ class NavigationStateTest {
 
         assertTrue(state.isAtTopLevel)
     }
+
+    private val readingsStack get() = state.backStacks.getValue(READINGS).toList()
+
+    @Test
+    fun `a new reading opens on top of the list and keeps the other tab's stack`() {
+        state.select(SETTINGS)
+        state.navigate(DetailRoute)
+
+        state.openNewReading(keepOpenEditor = false)
+
+        assertEquals(READINGS, state.topLevel)
+        assertEquals(listOf(ReadingsRoute, ReadingEditorRoute()), readingsStack)
+        assertEquals(listOf(SettingsRoute, DetailRoute), state.backStacks.getValue(SETTINGS).toList())
+
+        state.back()
+
+        assertEquals(READINGS, state.topLevel)
+        assertTrue(state.isAtTopLevel)
+    }
+
+    @Test
+    fun `a new reading replaces an open detail screen`() {
+        state.navigate(ReadingDetailRoute(1))
+
+        // As reported by an editor that is closed by now.
+        state.openNewReading(keepOpenEditor = true)
+
+        assertEquals(listOf(ReadingsRoute, ReadingEditorRoute()), readingsStack)
+    }
+
+    @Test
+    fun `a new reading returns to an open editor with input`() {
+        state.navigate(ReadingEditorRoute())
+        state.navigate(DevicesRoute)
+        state.select(ANALYSIS)
+
+        state.openNewReading(keepOpenEditor = true)
+
+        assertEquals(READINGS, state.topLevel)
+        assertEquals(listOf(ReadingsRoute, ReadingEditorRoute()), readingsStack)
+    }
+
+    @Test
+    fun `a new reading returns to an edited reading with input`() {
+        state.navigate(ReadingDetailRoute(1))
+        state.navigate(ReadingEditorRoute(1))
+
+        state.openNewReading(keepOpenEditor = true)
+
+        assertEquals(listOf(ReadingsRoute, ReadingDetailRoute(1), ReadingEditorRoute(1)), readingsStack)
+    }
+
+    @Test
+    fun `a new reading replaces an untouched editor by one with another key`() {
+        state.navigate(ReadingEditorRoute())
+        state.navigate(DevicesRoute)
+
+        state.openNewReading(keepOpenEditor = false)
+        assertEquals(listOf(ReadingsRoute, ReadingEditorRoute(instance = 1)), readingsStack)
+
+        state.openNewReading(keepOpenEditor = false)
+        assertEquals(listOf(ReadingsRoute, ReadingEditorRoute(instance = 2)), readingsStack)
+    }
+
+    @Test
+    fun `a new reading replaces an unchanged edit`() {
+        state.navigate(ReadingDetailRoute(1))
+        state.navigate(ReadingEditorRoute(1))
+
+        state.openNewReading(keepOpenEditor = false)
+
+        assertEquals(READINGS, state.topLevel)
+        assertEquals(2, readingsStack.size)
+        assertEquals(null, (readingsStack.last() as ReadingEditorRoute).id)
+    }
 }

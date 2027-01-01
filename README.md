@@ -20,8 +20,9 @@ Single module, Kotlin, Jetpack Compose, min SDK 36 (Android 16).
 | Layer | Package | Contents |
 |---|---|---|
 | UI | `ui` | Compose screens, Navigation 3, Material 3 theme |
+| Widget | `widget` | Home-screen widget, `RemoteViews` |
 | Domain | `domain` | Models, repository interfaces |
-| Data | `data` | Room (readings, devices), DataStore (settings), repository implementations |
+| Data | `data` | Room (readings, devices), DataStore (settings, widget themes), repository implementations |
 
 Chart axes, label mappings and formatters shared by `ui` and `data` live in `common`. Dependencies are wired with Hilt (`di`). Versions live in `gradle/libs.versions.toml`.
 

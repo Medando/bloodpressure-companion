@@ -755,4 +755,70 @@ class ReadingEditorViewModelTest {
         assertTrue(state.isGone)
         assertFalse(state.isSaved)
     }
+
+    @Test
+    fun `initial values are no input`() {
+        assertFalse(state.hasInput)
+
+        repository.latest = latest
+        devices.names.value = listOf("Cuff")
+        assertFalse(createViewModel(SavedStateHandle()).uiState.value.hasInput)
+
+        assertFalse(editLatest().uiState.value.hasInput)
+    }
+
+    @Test
+    fun `each changed field is input, for a new and an edited reading`() {
+        val changes = listOf<ReadingEditorViewModel.() -> Unit>(
+            { onValueChange(ValueField.PULSE, "71") },
+            { onStep(ValueField.SYSTOLIC, 1) },
+            { onDateChange(LocalDate.of(2026, 1, 2)) },
+            { onTimeChange(LocalTime.of(3, 4)) },
+            { onSiteChange(MeasurementSite.FINGER) },
+            { onPositionChange(BodyPosition.SITTING) },
+            { onDeviceChange("Omron") },
+            { onSleepChange(SleepField.MINUTES, "5") },
+            { onCommentChange("dizzy") },
+        )
+        changes.forEachIndexed { index, change ->
+            listOf(createViewModel(SavedStateHandle()), editLatest()).forEach {
+                it.change()
+                assertTrue("change $index", it.uiState.value.hasInput)
+            }
+        }
+    }
+
+    @Test
+    fun `picking the current value again is no input`() {
+        viewModel = editLatest()
+
+        viewModel.onDateChange(state.measuredAt.toLocalDate())
+        viewModel.onTimeChange(state.measuredAt.toLocalTime())
+        viewModel.onSiteChange(state.site)
+
+        assertFalse(state.hasInput)
+    }
+
+    @Test
+    fun `a device cleared by its deletion is no input`() {
+        devices.names.value = listOf("Cuff")
+        viewModel = editLatest()
+
+        devices.names.value = emptyList()
+        dispatcher.scheduler.advanceUntilIdle()
+
+        assertNull(state.device)
+        assertFalse(state.hasInput)
+    }
+
+    @Test
+    fun `input is restored from saved state`() {
+        val handle = SavedStateHandle()
+        editLatest(handle)
+        assertFalse(createViewModel(handle, latest.id).uiState.value.hasInput)
+
+        createViewModel(handle, latest.id).onCommentChange("dizzy")
+
+        assertTrue(createViewModel(handle, latest.id).uiState.value.hasInput)
+    }
 }

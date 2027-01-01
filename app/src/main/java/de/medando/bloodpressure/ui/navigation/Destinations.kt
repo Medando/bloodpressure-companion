@@ -11,8 +11,10 @@ import kotlinx.serialization.Serializable
 @Serializable data object ExportRoute : NavKey
 @Serializable data object SettingsRoute : NavKey
 
-/** Detail screens, shown on top of a tab. */
-@Serializable data class ReadingEditorRoute(val id: Long? = null) : NavKey
+// Detail screens, shown on top of a tab.
+
+/** [instance] sets an editor apart from the one it replaces; see [NavigationState.openNewReading]. */
+@Serializable data class ReadingEditorRoute(val id: Long? = null, val instance: Int = 0) : NavKey
 @Serializable data object DevicesRoute : NavKey
 @Serializable data class ReadingDetailRoute(val id: Long) : NavKey
 

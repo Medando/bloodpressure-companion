@@ -19,4 +19,14 @@
     <color name="report_secondary">#5F5E66</color>
     <color name="report_grid">#DDDDE1</color>
     <color name="report_rule">#9E9EA6</color>
+    <!-- Quick-add widget (WG-1) themes; fixed, the same in day and night. -->
+    <color name="widget_dark_container">#1D1B20</color>
+    <color name="widget_dark_icon">#E6E0E9</color>
+    <color name="widget_light_container">#FFFFFF</color>
+    <color name="widget_light_icon">#1D1B20</color>
+    <color name="widget_red_container">#B3261E</color>
+    <color name="widget_red_icon">#FFFFFF</color>
+    <!-- Until a theme is chosen: light, or dark at night. -->
+    <color name="widget_default_container">@color/widget_light_container</color>
+    <color name="widget_default_icon">@color/widget_light_icon</color>
 </resources>

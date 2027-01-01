@@ -238,4 +238,9 @@
     </plurals>
     <string name="legacy_import_unreadable">Diese Datei kann nicht importiert werden. Wählen Sie eine .bpc-Sicherungsdatei der alten App.</string>
     <string name="legacy_import_failed">Import fehlgeschlagen, es wurde nichts importiert. Bitte versuchen Sie es erneut.</string>
+    <string name="widget_description">Öffnet mit einem Tipp die Eingabe für einen neuen Messwert.</string>
+    <string name="widget_theme_title">Widget-Design</string>
+    <string name="widget_theme_dark">Dunkel</string>
+    <string name="widget_theme_light">Hell</string>
+    <string name="widget_theme_red">Rot</string>
 </resources>

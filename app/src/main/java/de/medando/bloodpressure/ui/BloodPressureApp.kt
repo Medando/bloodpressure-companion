@@ -11,8 +11,10 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -42,12 +44,25 @@ import de.medando.bloodpressure.ui.navigation.rememberNavigationState
 import de.medando.bloodpressure.ui.navigation.toEntries
 import de.medando.bloodpressure.ui.reading.detail.ReadingDetailScreen
 import de.medando.bloodpressure.ui.reading.editor.ReadingEditorScreen
+import de.medando.bloodpressure.ui.reading.editor.rememberOpenEditor
 import de.medando.bloodpressure.ui.reading.list.ReadingsScreen
 import de.medando.bloodpressure.ui.settings.SettingsScreen
 
+/** [newReadingRequested] asks for the editor from outside the app, e.g. from the widget. */
 @Composable
-fun BloodPressureApp() {
+fun BloodPressureApp(
+    newReadingRequested: Boolean,
+    onNewReadingRequestTaken: () -> Unit,
+) {
     val navigation = rememberNavigationState()
+    val openEditor = rememberOpenEditor()
+    val currentOnNewReadingRequestTaken by rememberUpdatedState(onNewReadingRequestTaken)
+    LaunchedEffect(newReadingRequested) {
+        if (newReadingRequested) {
+            navigation.openNewReading(keepOpenEditor = openEditor.hasInput)
+            currentOnNewReadingRequestTaken()
+        }
+    }
     // Hidden on detail screens.
     val layoutType = if (navigation.isAtTopLevel) {
         navigationSuiteType(currentWindowAdaptiveInfoV2())
@@ -103,6 +118,7 @@ fun BloodPressureApp() {
                             id = route.id,
                             onDone = { navigation.back(from = route) },
                             onManageDevices = { navigation.navigate(DevicesRoute) },
+                            openEditor = openEditor,
                         )
                     }
                     // Opened from the editor or from Settings, on top of that tab.

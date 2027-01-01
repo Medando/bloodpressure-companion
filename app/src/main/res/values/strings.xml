@@ -253,4 +253,9 @@
     </plurals>
     <string name="legacy_import_unreadable">This file cannot be imported. Choose a .bpc backup file from the old app.</string>
     <string name="legacy_import_failed">Import failed, nothing was imported. Please try again.</string>
+    <string name="widget_description">Opens the input for a new reading in one tap.</string>
+    <string name="widget_theme_title">Widget theme</string>
+    <string name="widget_theme_dark">Dark</string>
+    <string name="widget_theme_light">Light</string>
+    <string name="widget_theme_red">Red</string>
 </resources>

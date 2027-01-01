@@ -2,6 +2,7 @@ package de.medando.bloodpressure.domain.repository
 
 import de.medando.bloodpressure.domain.model.Reading
 import de.medando.bloodpressure.domain.model.Settings
+import de.medando.bloodpressure.domain.model.WidgetTheme
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 
@@ -32,4 +33,13 @@ interface DeviceRepository {
 interface SettingsRepository {
     val settings: Flow<Settings>
     suspend fun update(transform: (Settings) -> Settings)
+}
+
+interface WidgetThemeRepository {
+    /** `null` if none is stored. */
+    suspend fun get(widgetId: Int): WidgetTheme?
+    suspend fun set(widgetId: Int, theme: WidgetTheme)
+    suspend fun delete(widgetIds: List<Int>)
+    /** Moves the themes from old to new ids after a device restore. */
+    suspend fun remap(newIds: Map<Int, Int>)
 }

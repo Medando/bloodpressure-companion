@@ -45,6 +45,7 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +98,7 @@ fun ReadingEditorScreen(
     id: Long?,
     onDone: () -> Unit,
     onManageDevices: () -> Unit,
+    openEditor: OpenEditor,
     viewModel: ReadingEditorViewModel = hiltViewModel<ReadingEditorViewModel, ReadingEditorViewModel.Factory> { it.create(id) },
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -105,6 +107,7 @@ fun ReadingEditorScreen(
     LaunchedEffect(isDone) {
         if (isDone) currentOnDone()
     }
+    SideEffect { openEditor.attach(viewModel) }
     ReadingEditorContent(
         uiState = uiState,
         onValueChange = viewModel::onValueChange,

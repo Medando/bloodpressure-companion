@@ -55,6 +55,8 @@ data class ReadingEditorUiState(
     val devices: List<String> = emptyList(),
     val sleep: Map<SleepField, String> = SleepField.entries.associateWith { "" },
     val comment: String = "",
+    /** The user changed something since the initial values were loaded; stays set if the change is taken back. */
+    val hasInput: Boolean = false,
     /** Editing a stored reading (IN-5) rather than adding one. */
     val isEditing: Boolean = false,
     /** True until the initial values are loaded; the form is hidden meanwhile. */
@@ -128,6 +130,7 @@ class ReadingEditorViewModel @AssistedInject constructor(
             device = savedStateHandle[KEY_DEVICE],
             sleep = SleepField.entries.associateWith { savedStateHandle[it.key] ?: "" },
             comment = savedStateHandle[KEY_COMMENT] ?: "",
+            hasInput = savedStateHandle[KEY_HAS_INPUT] ?: false,
             isEditing = id != null,
             isLoading = KEY_LOADED !in savedStateHandle,
         ),
@@ -158,7 +161,7 @@ class ReadingEditorViewModel @AssistedInject constructor(
                 when {
                     device == null -> Unit
                     device in list -> savedStateHandle[KEY_DEVICE_LISTED] = true
-                    savedStateHandle.get<Boolean>(KEY_DEVICE_LISTED) == true -> onDeviceChange(null)
+                    savedStateHandle.get<Boolean>(KEY_DEVICE_LISTED) == true -> setDevice(null, isListed = false)
                 }
                 _uiState.update { it.copy(devices = list) }
             }
@@ -171,8 +174,8 @@ class ReadingEditorViewModel @AssistedInject constructor(
      */
     private fun prefill(latest: Reading?, listed: List<String>) {
         if (latest != null) {
-            onSiteChange(latest.site)
-            onPositionChange(latest.position)
+            setSite(latest.site)
+            setPosition(latest.position)
             setDevice(latest.device?.takeIf { it in listed }, isListed = true)
         }
         savedStateHandle[KEY_LOADED] = true
@@ -185,25 +188,35 @@ class ReadingEditorViewModel @AssistedInject constructor(
         val measuredAt = ZonedDateTime.ofInstant(reading.measuredAt, zone.get())
         preferredOffset = measuredAt.offset
         setMeasuredAt(measuredAt.toLocalDateTime())
-        onSiteChange(reading.site)
-        onPositionChange(reading.position)
+        setSite(reading.site)
+        setPosition(reading.position)
         setDevice(reading.device, isListed = reading.device in listed)
         // Zero parts stay empty, as in the detail screen.
         reading.sleep?.toComponents { hours, minutes, _, _ ->
-            onSleepChange(SleepField.HOURS, hours.takeIf { it > 0 }?.toString().orEmpty())
-            onSleepChange(SleepField.MINUTES, minutes.takeIf { it > 0 }?.toString().orEmpty())
+            setSleep(SleepField.HOURS, hours.takeIf { it > 0 }?.toString().orEmpty())
+            setSleep(SleepField.MINUTES, minutes.takeIf { it > 0 }?.toString().orEmpty())
         }
-        onCommentChange(reading.comment.orEmpty())
+        setComment(reading.comment.orEmpty())
         savedStateHandle[KEY_LOADED] = true
         _uiState.update { it.copy(isLoading = false) }
     }
 
-    fun onValueChange(field: ValueField, text: String) {
+    /** Runs a change made by the user; picking the current value again is none. */
+    private fun input(change: () -> Unit) {
+        val before = _uiState.value
+        change()
+        if (_uiState.value != before) {
+            savedStateHandle[KEY_HAS_INPUT] = true
+            _uiState.update { it.copy(hasInput = true) }
+        }
+    }
+
+    fun onValueChange(field: ValueField, text: String) = input {
         setValue(field, text.filter(Char::isDigit).take(MAX_DIGITS))
     }
 
     /** Moves the value by [delta], starting from [ValueField.stepStart] when the field is empty. */
-    fun onStep(field: ValueField, delta: Int) {
+    fun onStep(field: ValueField, delta: Int) = input {
         val current = _uiState.value.values.getValue(field).toIntOrNull() ?: field.stepStart
         setValue(field, (current + delta).coerceIn(Reading.VALUE_RANGE).toString())
     }
@@ -213,26 +226,30 @@ class ReadingEditorViewModel @AssistedInject constructor(
         _uiState.update { it.copy(values = it.values + (field to text)) }
     }
 
-    fun onDateChange(date: LocalDate) = setMeasuredAt(_uiState.value.measuredAt.with(date))
+    fun onDateChange(date: LocalDate) = input { setMeasuredAt(_uiState.value.measuredAt.with(date)) }
 
-    fun onTimeChange(time: LocalTime) = setMeasuredAt(_uiState.value.measuredAt.with(time))
+    fun onTimeChange(time: LocalTime) = input { setMeasuredAt(_uiState.value.measuredAt.with(time)) }
 
     private fun setMeasuredAt(dateTime: LocalDateTime) {
         savedStateHandle[KEY_MEASURED_AT] = dateTime
         _uiState.update { it.copy(measuredAt = dateTime) }
     }
 
-    fun onSiteChange(site: MeasurementSite?) {
+    fun onSiteChange(site: MeasurementSite?) = input { setSite(site) }
+
+    private fun setSite(site: MeasurementSite?) {
         savedStateHandle[KEY_SITE] = site
         _uiState.update { it.copy(site = site) }
     }
 
-    fun onPositionChange(position: BodyPosition?) {
+    fun onPositionChange(position: BodyPosition?) = input { setPosition(position) }
+
+    private fun setPosition(position: BodyPosition?) {
         savedStateHandle[KEY_POSITION] = position
         _uiState.update { it.copy(position = position) }
     }
 
-    fun onDeviceChange(device: String?) = setDevice(device, isListed = device in _uiState.value.devices)
+    fun onDeviceChange(device: String?) = input { setDevice(device, isListed = device in _uiState.value.devices) }
 
     private fun setDevice(device: String?, isListed: Boolean) {
         savedStateHandle[KEY_DEVICE] = device
@@ -240,13 +257,18 @@ class ReadingEditorViewModel @AssistedInject constructor(
         _uiState.update { it.copy(device = device) }
     }
 
-    fun onSleepChange(field: SleepField, text: String) {
-        val digits = text.filter(Char::isDigit).take(MAX_SLEEP_DIGITS)
+    fun onSleepChange(field: SleepField, text: String) = input {
+        setSleep(field, text.filter(Char::isDigit).take(MAX_SLEEP_DIGITS))
+    }
+
+    private fun setSleep(field: SleepField, digits: String) {
         savedStateHandle[field.key] = digits
         _uiState.update { it.copy(sleep = it.sleep + (field to digits)) }
     }
 
-    fun onCommentChange(text: String) {
+    fun onCommentChange(text: String) = input { setComment(text) }
+
+    private fun setComment(text: String) {
         savedStateHandle[KEY_COMMENT] = text
         _uiState.update { it.copy(comment = text) }
     }
@@ -300,6 +322,7 @@ class ReadingEditorViewModel @AssistedInject constructor(
         /** Whether the selected device has been on the list, kept so a restored editor still clears it on deletion. */
         const val KEY_DEVICE_LISTED = "device_listed"
         const val KEY_COMMENT = "comment"
+        const val KEY_HAS_INPUT = "has_input"
         const val KEY_LOADED = "loaded"
     }
 }

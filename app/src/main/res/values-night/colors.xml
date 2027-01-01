@@ -11,4 +11,6 @@
     <color name="chart_systolic">#2196F3</color>
     <color name="chart_diastolic">#F4511E</color>
     <color name="chart_pulse">#009688</color>
+    <color name="widget_default_container">@color/widget_dark_container</color>
+    <color name="widget_default_icon">@color/widget_dark_icon</color>
 </resources>

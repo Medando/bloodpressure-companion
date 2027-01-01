@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 1x1 cell, up to about 2x2. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="de.medando.bloodpressure.ui.widget.WidgetConfigurationActivity"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_quick_add"
+    android:maxResizeWidth="200dp"
+    android:maxResizeHeight="117dp"
+    android:minWidth="48dp"
+    android:minHeight="48dp"
+    android:minResizeWidth="48dp"
+    android:minResizeHeight="48dp"
+    android:previewLayout="@layout/widget_quick_add"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="1"
+    android:targetCellHeight="1"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable" />

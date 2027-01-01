@@ -51,6 +51,20 @@ class NavigationState internal constructor(
         if (currentStack.lastOrNull() != route) currentStack.add(route)
     }
 
+    /**
+     * Opens an empty editor on the start tab, so back leads to the list. With [keepOpenEditor] an editor that is
+     * already open there, for a new or a stored reading, is shown instead.
+     */
+    fun openNewReading(keepOpenEditor: Boolean) {
+        topLevel = start
+        val editor = currentStack.indexOfLast { it is ReadingEditorRoute }
+        val open = currentStack.getOrNull(editor) as ReadingEditorRoute?
+        val kept = if (keepOpenEditor && open != null) editor else 0
+        while (currentStack.lastIndex > kept) currentStack.removeLastOrNull()
+        // A key equal to the replaced one would bring back its ViewModel and saved state.
+        if (kept == 0) currentStack.add(ReadingEditorRoute(instance = if (open == null) 0 else open.instance + 1))
+    }
+
     fun back() {
         if (currentStack.size > 1) currentStack.removeLastOrNull() else topLevel = start
     }
