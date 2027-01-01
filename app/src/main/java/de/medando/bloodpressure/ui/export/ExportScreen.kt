@@ -55,6 +55,7 @@ import de.medando.bloodpressure.domain.model.PaperSize
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.ReportOptions
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.ui.HelpAction
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.analysis.BasisToggles
 import de.medando.bloodpressure.ui.analysis.ReadingFilterFields
@@ -63,7 +64,7 @@ import de.medando.bloodpressure.ui.rememberIs24HourFormat
 
 /** Stateful entry point: wires the ViewModel to [ExportContent] and hands exported files to the share sheet. */
 @Composable
-fun ExportScreen(viewModel: ExportViewModel = hiltViewModel()) {
+fun ExportScreen(onOpenHelp: () -> Unit, viewModel: ExportViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val is24Hour = rememberIs24HourFormat()
     val context = LocalContext.current
@@ -87,6 +88,7 @@ fun ExportScreen(viewModel: ExportViewModel = hiltViewModel()) {
         onExportCsv = viewModel::onExportCsv,
         onExportPdf = { viewModel.onExportPdf(is24Hour) },
         onFailureShown = viewModel::onFailureShown,
+        onOpenHelp = onOpenHelp,
     )
 }
 
@@ -101,6 +103,7 @@ fun ExportContent(
     onExportCsv: () -> Unit,
     onExportPdf: () -> Unit,
     onFailureShown: () -> Unit,
+    onOpenHelp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -114,7 +117,12 @@ fun ExportContent(
     }
     Scaffold(
         modifier = modifier,
-        topBar = { TopAppBar(title = { TopBarTitle(stringResource(R.string.nav_export)) }) },
+        topBar = {
+            TopAppBar(
+                title = { TopBarTitle(stringResource(R.string.nav_export)) },
+                actions = { HelpAction(onOpenHelp) },
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->
         if (!uiState.isLoaded) return@Scaffold

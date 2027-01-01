@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -83,6 +84,7 @@ class ExportContentTest {
                         events += "failure shown"
                         uiState = uiState.copy(isFailed = false)
                     },
+                    onOpenHelp = { events += "help" },
                 )
             }
         }
@@ -238,5 +240,14 @@ class ExportContentTest {
         compose.mainClock.advanceTimeBy(10_000)
         compose.onNodeWithText(string(R.string.export_failed)).assertDoesNotExist()
         assertEquals(listOf("failure shown"), events)
+    }
+
+    @Test
+    fun helpIsOpenedFromTheTopBar() {
+        setContent(loaded)
+
+        compose.onNodeWithContentDescription(string(R.string.action_help)).performClick()
+
+        assertEquals(listOf("help"), events)
     }
 }

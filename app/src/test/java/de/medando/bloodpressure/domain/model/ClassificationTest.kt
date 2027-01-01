@@ -19,6 +19,7 @@ import de.medando.bloodpressure.domain.model.Guideline.AHA_ACC_2025
 import de.medando.bloodpressure.domain.model.Guideline.ESC_2024
 import de.medando.bloodpressure.domain.model.Guideline.ESH_2023
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import java.time.Instant
 
@@ -139,6 +140,65 @@ class ClassificationTest {
         assertEquals(STAGE_1, reading.category(AHA_ACC_2025, SYSTOLIC))
         assertEquals(NORMAL, reading.category(ESH_2023, DIASTOLIC))
     }
+
+    @Test
+    fun `limits list every category in order`() {
+        Guideline.entries.forEach { guideline ->
+            assertEquals(guideline.name, guideline.categories, guideline.categoryLimits.map { it.category })
+        }
+    }
+
+    @Test
+    fun `limits of AHA ACC 2025, elevated has no diastolic range of its own`() {
+        assertEquals(
+            listOf(
+                CategoryLimits(LOW, ValueLimits(null, 89), ValueLimits(null, 59), needsBoth = false),
+                CategoryLimits(NORMAL, ValueLimits(90, 119), ValueLimits(60, 79), needsBoth = true),
+                CategoryLimits(ELEVATED, ValueLimits(120, 129), ValueLimits(null, 79), needsBoth = true),
+                CategoryLimits(STAGE_1, ValueLimits(130, 139), ValueLimits(80, 89), needsBoth = false),
+                CategoryLimits(STAGE_2, ValueLimits(140, 180), ValueLimits(90, 120), needsBoth = false),
+                CategoryLimits(SEVERE, ValueLimits(181, null), ValueLimits(121, null), needsBoth = false),
+            ),
+            AHA_ACC_2025.categoryLimits,
+        )
+    }
+
+    @Test
+    fun `limits agree with categorize at their bounds`() = Guideline.entries.forEach { guideline ->
+        guideline.categoryLimits.forEach { limits ->
+            val name = "$guideline $limits"
+            fun check(axis: ValueLimits, categorize: (Int) -> Category) {
+                listOfNotNull(axis.from, axis.to).forEach { assertEquals(name, limits.category, categorize(it)) }
+                axis.from?.let { assertNotEquals(name, limits.category, categorize(it - 1)) }
+                axis.to?.let { assertNotEquals(name, limits.category, categorize(it + 1)) }
+            }
+            check(limits.systolic) { guideline.categorize(it, 300, SYSTOLIC) }
+            // Without a range of its own, the axis only has an upper limit for the combined category.
+            if (limits.category != LOW && limits.diastolic.from == null) {
+                check(limits.diastolic) { guideline.categorize(limits.systolic.from!!, it) }
+            } else {
+                check(limits.diastolic) { guideline.categorize(300, it, DIASTOLIC) }
+            }
+        }
+    }
+
+    @Test
+    fun `limits read as a table give the category of every reading`() = Guideline.entries.forEach { guideline ->
+        val table = guideline.categoryLimits
+        for (sys in Reading.VALUE_RANGE) for (dia in Reading.VALUE_RANGE) {
+            val matching = table.filter {
+                val systolic = sys in it.systolic
+                val diastolic = dia in it.diastolic
+                if (it.needsBoth) systolic && diastolic else systolic || diastolic
+            }.map { it.category }
+            val category = guideline.categorize(sys, dia)
+            // Low is first in the table but outranks ESH normal.
+            val expected = if (LOW in matching && matching.last() == NORMAL) LOW else matching.last()
+            assertEquals("$guideline $sys/$dia", expected, category)
+        }
+    }
+
+    private operator fun ValueLimits.contains(value: Int) = value >= (from ?: 0) && value <= (to ?: Int.MAX_VALUE)
 
     /** Checks the systolic-only result and, with a normal diastolic, the combined one. */
     private fun Guideline.assertSystolic(vararg expected: Pair<Int, Category>) = expected.forEach { (sys, category) ->

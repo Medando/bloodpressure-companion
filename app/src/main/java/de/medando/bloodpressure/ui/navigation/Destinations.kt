@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 /** [instance] sets an editor apart from the one it replaces; see [NavigationState.openNewReading]. */
 @Serializable data class ReadingEditorRoute(val id: Long? = null, val instance: Int = 0) : NavKey
 @Serializable data object DevicesRoute : NavKey
+@Serializable data object HelpRoute : NavKey
 @Serializable data class ReadingDetailRoute(val id: Long) : NavKey
 
 /** Tabs of the navigation bar or rail. The first entry is the start destination. */

@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.medando.bloodpressure.R
 import de.medando.bloodpressure.common.band
 import de.medando.bloodpressure.domain.model.Reading
+import de.medando.bloodpressure.ui.HelpAction
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.rememberIs24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
@@ -90,6 +91,7 @@ import java.util.Locale
 fun ReadingsScreen(
     onAddReading: () -> Unit,
     onOpenReading: (Long) -> Unit,
+    onOpenHelp: () -> Unit,
     deletionRequest: Long?,
     onDeletionRequestTaken: () -> Unit,
     viewModel: ReadingsViewModel = hiltViewModel(),
@@ -109,6 +111,7 @@ fun ReadingsScreen(
         onUndoDelete = viewModel::undo,
         onUndoDismissed = viewModel::dismissUndo,
         onDeleteYear = viewModel::deleteYear,
+        onOpenHelp = onOpenHelp,
     )
 }
 
@@ -122,6 +125,7 @@ fun ReadingsContent(
     onUndoDelete: (Long) -> Unit,
     onUndoDismissed: (Long) -> Unit,
     onDeleteYear: (Int) -> Unit,
+    onOpenHelp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -144,7 +148,10 @@ fun ReadingsContent(
         topBar = {
             TopAppBar(
                 title = { TopBarTitle(stringResource(R.string.nav_readings)) },
-                actions = { if (uiState.years.isNotEmpty()) DeleteYearMenu(uiState.years, onDeleteYear) },
+                actions = {
+                    HelpAction(onOpenHelp)
+                    if (uiState.years.isNotEmpty()) DeleteYearMenu(uiState.years, onDeleteYear)
+                },
                 scrollBehavior = scrollBehavior,
             )
         },

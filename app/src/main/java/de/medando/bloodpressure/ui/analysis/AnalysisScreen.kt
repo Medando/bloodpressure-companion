@@ -51,12 +51,13 @@ import de.medando.bloodpressure.domain.model.ClassificationBasis
 import de.medando.bloodpressure.domain.model.DateRange
 import de.medando.bloodpressure.domain.model.Period
 import de.medando.bloodpressure.domain.model.TimeOfDay
+import de.medando.bloodpressure.ui.HelpAction
 import de.medando.bloodpressure.ui.TopBarTitle
 import kotlin.math.roundToInt
 
 /** Stateful entry point: wires the ViewModel to [AnalysisContent]. */
 @Composable
-fun AnalysisScreen(viewModel: AnalysisViewModel = hiltViewModel()) {
+fun AnalysisScreen(onOpenHelp: () -> Unit, viewModel: AnalysisViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     AnalysisContent(
         uiState = uiState,
@@ -65,6 +66,7 @@ fun AnalysisScreen(viewModel: AnalysisViewModel = hiltViewModel()) {
         onCustomPeriodChange = viewModel::onCustomPeriodChange,
         onTabChange = viewModel::onTabChange,
         onBasisChange = viewModel::onBasisChange,
+        onOpenHelp = onOpenHelp,
     )
 }
 
@@ -77,6 +79,7 @@ fun AnalysisContent(
     onCustomPeriodChange: (DateRange) -> Unit,
     onTabChange: (AnalysisTab) -> Unit,
     onBasisChange: (ClassificationBasis) -> Unit,
+    onOpenHelp: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf<AnalysisTab?>(null) }
@@ -93,6 +96,7 @@ fun AnalysisContent(
                             Icon(painterResource(R.drawable.ic_fullscreen), stringResource(R.string.action_full_screen))
                         }
                     }
+                    HelpAction(onOpenHelp)
                 },
             )
         },

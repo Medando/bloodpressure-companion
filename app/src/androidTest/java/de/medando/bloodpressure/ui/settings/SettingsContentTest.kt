@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -65,6 +66,7 @@ class SettingsContentTest {
     private val nameEvents = mutableListOf<String>()
     private val dateOfBirthEvents = mutableListOf<LocalDate?>()
     private var manageDevicesClicks = 0
+    private var helpClicks = 0
     private val backupEvents = mutableListOf<String>()
     private var backup by mutableStateOf(BackupUiState())
     private val legacyEvents = mutableListOf<String>()
@@ -102,6 +104,7 @@ class SettingsContentTest {
                     onNameChange = { nameEvents += it },
                     onDateOfBirthChange = { dateOfBirthEvents += it },
                     onManageDevices = { manageDevicesClicks++ },
+                    onOpenHelp = { helpClicks++ },
                     backup = backup,
                     onSaveBackup = { backupEvents += "save" },
                     onShareBackup = { backupEvents += "share" },
@@ -144,6 +147,15 @@ class SettingsContentTest {
         compose.onNodeWithText(string(R.string.devices_title)).performClick()
 
         assertEquals(1, manageDevicesClicks)
+    }
+
+    @Test
+    fun helpIsOpenedFromTheTopBar() {
+        setContent(firstDayOfWeek = null)
+
+        compose.onNodeWithContentDescription(string(R.string.action_help)).performClick()
+
+        assertEquals(1, helpClicks)
     }
 
     @Test

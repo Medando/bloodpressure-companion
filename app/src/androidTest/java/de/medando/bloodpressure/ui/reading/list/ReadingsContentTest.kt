@@ -47,6 +47,7 @@ class ReadingsContentTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private var addClicks = 0
+    private var helpClicks = 0
     private val opened = mutableListOf<Long>()
     private val deleted = mutableListOf<Long>()
     private var undos = 0
@@ -103,6 +104,7 @@ class ReadingsContentTest {
                     onUndoDelete = { undos++ },
                     onUndoDismissed = { undoDismissals++ },
                     onDeleteYear = { deletedYears += it },
+                    onOpenHelp = { helpClicks++ },
                 )
             }
         }
@@ -136,6 +138,7 @@ class ReadingsContentTest {
                         uiState = uiState.copy(undoableId = null)
                     },
                     onDeleteYear = {},
+                    onOpenHelp = {},
                 )
             }
         }
@@ -302,6 +305,15 @@ class ReadingsContentTest {
 
         assertEquals(emptyList<Int>(), deletedYears)
         compose.onNodeWithText(string(R.string.delete_year_confirm_text)).assertDoesNotExist()
+    }
+
+    @Test
+    fun helpIsOpenedFromTheTopBar() {
+        setContent(loaded)
+
+        compose.onNodeWithContentDescription(string(R.string.action_help)).performClick()
+
+        assertEquals(1, helpClicks)
     }
 
     private val SemanticsNodeInteraction.top get() = getBoundsInRoot().top

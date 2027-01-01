@@ -258,4 +258,33 @@
     <string name="widget_theme_dark">Dark</string>
     <string name="widget_theme_light">Light</string>
     <string name="widget_theme_red">Red</string>
+    <string name="action_help">Help</string>
+    <string name="help_title">Help</string>
+    <string name="help_bullet" translatable="false">•</string>
+    <string name="help_values_title">What the values mean</string>
+    <string name="help_values_systolic">Systolic, the first number: the pressure in your arteries while the heart beats and pumps blood into them.</string>
+    <string name="help_values_diastolic">Diastolic, the second number: the pressure while the heart rests between two beats. Both are given in millimetres of mercury (mmHg).</string>
+    <string name="help_values_pulse">Pulse: how many times your heart beats per minute.</string>
+    <string name="help_measuring_title">How to measure</string>
+    <string name="help_measuring_before">Don\'t exercise, smoke or have caffeine in the 30 minutes before.</string>
+    <string name="help_measuring_rest">Go to the toilet if you need to, then sit quietly for 5 minutes.</string>
+    <string name="help_measuring_posture">Lean back against the chair, with both feet flat on the floor and your legs uncrossed.</string>
+    <string name="help_measuring_cuff">Put the cuff on your bare upper arm. Rest the arm on a table, so that the cuff is level with your heart.</string>
+    <string name="help_measuring_quiet">Don\'t talk while measuring.</string>
+    <string name="help_measuring_repeat">Measure at least twice, 1 to 2 minutes apart, and at the same times of day.</string>
+    <string name="help_classification_title">How readings are classified</string>
+    <string name="help_classification_severity">The systolic and the diastolic value are each given a category. The more severe one counts for the reading. A single reading is not a diagnosis.</string>
+    <string name="help_classification_low">In this app, “Low” means below %1$d systolic or below %2$d diastolic, whichever guideline you use. If the other value is normal, “Low” counts; if it is raised, the raised category counts. Low values are not always a problem. Talk to your doctor if you feel dizzy or faint.</string>
+    <string name="help_classification_home">The limits are meant for readings taken at a doctor\'s office. For readings at home, high blood pressure usually starts at lower values. A home reading just below the limit for high blood pressure may therefore already count as high. The app does not adjust for this.</string>
+    <string name="help_classification_guideline">Medical societies draw the lines differently. You choose the guideline in the settings. Ask your doctor which one to use.</string>
+    <string name="help_tables_title">Categories by guideline</string>
+    <string name="help_tables_text">All values in mmHg. “and”: both values must match. “and/or”: one is enough, as long as the other is not in a more severe category.</string>
+    <string name="help_guideline_selected">Chosen in the settings</string>
+    <string name="help_limits">Systolic %1$s %2$s diastolic %3$s</string>
+    <string name="help_limits_and">and</string>
+    <string name="help_limits_and_or">and/or</string>
+    <string name="help_limits_range" translatable="false">%1$d–%2$d</string>
+    <string name="help_limits_from" translatable="false">≥%1$d</string>
+    <string name="help_limits_below" translatable="false">&lt;%1$d</string>
+    <string name="help_disclaimer_text">This help is general information, not medical advice. Always discuss your readings and your treatment with your doctor, and never change your medication because of this app. In an emergency, call your local emergency number right away.</string>
 </resources>

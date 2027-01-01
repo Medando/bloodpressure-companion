@@ -154,6 +154,7 @@ class AnalysisContentTest {
                             events += "basis $it"
                             select { s -> s.copy(basis = it) }
                         },
+                        onOpenHelp = { events += "help" },
                     )
                 }
             }
@@ -636,6 +637,7 @@ class AnalysisContentTest {
                     onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
+                    onOpenHelp = {},
                 )
             }
         }
@@ -751,6 +753,7 @@ class AnalysisContentTest {
                     onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
+                    onOpenHelp = {},
                 )
             }
         }
@@ -792,6 +795,7 @@ class AnalysisContentTest {
                     onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
+                    onOpenHelp = {},
                 )
             }
         }
@@ -853,6 +857,7 @@ class AnalysisContentTest {
                     onCustomPeriodChange = {},
                     onTabChange = {},
                     onBasisChange = {},
+                    onOpenHelp = {},
                 )
             }
         }
@@ -924,5 +929,14 @@ class AnalysisContentTest {
         val card12 = readingTimeFormatter(Locale.US, zone, is24Hour = false)(evening.toInstant())
         assertTrue(card24, card24.contains("17:05") && card24.contains("2026"))
         assertTrue(card12, card12.filterNot { it.isWhitespace() }.contains("5:05PM"))
+    }
+
+    @Test
+    fun helpIsOpenedFromTheTopBar() {
+        setContent(AnalysisUiState(isLoaded = true))
+
+        compose.onNodeWithContentDescription(string(R.string.action_help)).performClick()
+
+        assertEquals(listOf("help"), events)
     }
 }

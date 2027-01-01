@@ -46,6 +46,41 @@ fun Guideline.categorize(
     return scale[severities.max()].category
 }
 
+/** Inclusive; `null` where the range is open. */
+data class ValueLimits(val from: Int?, val to: Int?)
+
+/**
+ * The values of a category, as in a guideline's table. Values in both ranges are needed if [needsBoth], else one is
+ * enough; where several categories apply, the more severe wins as in [categorize].
+ */
+data class CategoryLimits(
+    val category: Category,
+    val systolic: ValueLimits,
+    val diastolic: ValueLimits,
+    val needsBoth: Boolean,
+)
+
+/** One entry for each of this guideline's [categories], in the same order. */
+val Guideline.categoryLimits: List<CategoryLimits>
+    get() {
+        val low = CategoryLimits(
+            category = LOW,
+            systolic = ValueLimits(null, LOW_SYSTOLIC - 1),
+            diastolic = ValueLimits(null, LOW_DIASTOLIC - 1),
+            needsBoth = false,
+        )
+        val bands = scale - LOW_BAND
+        return listOf(low) + bands.mapIndexed { index, band ->
+            val above = bands.drop(index + 1)
+            CategoryLimits(
+                category = band.category,
+                systolic = above.limitsOf(band, LOW_SYSTOLIC, Band::systolicFrom),
+                diastolic = above.limitsOf(band, LOW_DIASTOLIC, Band::diastolicFrom),
+                needsBoth = index == 0 || band.systolicFrom == null || band.diastolicFrom == null,
+            )
+        }
+    }
+
 fun Reading.category(guideline: Guideline, basis: ClassificationBasis = ClassificationBasis.BOTH): Category =
     guideline.categorize(systolic, diastolic, basis)
 
@@ -77,6 +112,12 @@ private val LOW_BAND = Band(LOW, null, null)
 
 private fun List<Band>.severityOf(value: Int, lowBelow: Int, from: (Band) -> Int?): Int =
     if (value < lowBelow) indexOf(LOW_BAND) else indexOfLast { band -> from(band)?.let { value >= it } == true }
+
+/** [band]'s range on one axis, up to the first of these higher bands that is reached on it. */
+private fun List<Band>.limitsOf(band: Band, lowBelow: Int, from: (Band) -> Int?) = ValueLimits(
+    from = from(band)?.coerceAtLeast(lowBelow),
+    to = firstNotNullOfOrNull(from)?.minus(1),
+)
 
 /** Ascending severity. */
 private val Guideline.scale: List<Band>

@@ -87,6 +87,7 @@ import de.medando.bloodpressure.domain.model.defaultTargetRange
 import de.medando.bloodpressure.domain.model.effectiveTargetRange
 import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.systemLocale
+import de.medando.bloodpressure.ui.HelpAction
 import de.medando.bloodpressure.ui.TimePickerModeToggle
 import de.medando.bloodpressure.ui.TopBarTitle
 import de.medando.bloodpressure.ui.openShareSheet
@@ -123,6 +124,7 @@ private val LEGACY_MIME_TYPES = arrayOf("*/*")
 @Composable
 fun SettingsScreen(
     onManageDevices: () -> Unit,
+    onOpenHelp: () -> Unit,
     viewModel: SettingsViewModel = hiltViewModel(),
     backupViewModel: BackupViewModel = hiltViewModel(),
     legacyImportViewModel: LegacyImportViewModel = hiltViewModel(),
@@ -164,6 +166,7 @@ fun SettingsScreen(
         onNameChange = viewModel::onNameChange,
         onDateOfBirthChange = viewModel::onDateOfBirthChange,
         onManageDevices = onManageDevices,
+        onOpenHelp = onOpenHelp,
         backup = backup,
         onSaveBackup = { createDocument.launch(backupViewModel.fileName()) },
         onShareBackup = backupViewModel::onShare,
@@ -188,6 +191,7 @@ fun SettingsContent(
     onNameChange: (String) -> Unit,
     onDateOfBirthChange: (LocalDate?) -> Unit,
     onManageDevices: () -> Unit,
+    onOpenHelp: () -> Unit,
     backup: BackupUiState,
     onSaveBackup: () -> Unit,
     onShareBackup: () -> Unit,
@@ -223,7 +227,11 @@ fun SettingsContent(
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(title = { TopBarTitle(stringResource(R.string.nav_settings)) }, scrollBehavior = scrollBehavior)
+            TopAppBar(
+                title = { TopBarTitle(stringResource(R.string.nav_settings)) },
+                actions = { HelpAction(onOpenHelp) },
+                scrollBehavior = scrollBehavior,
+            )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { innerPadding ->

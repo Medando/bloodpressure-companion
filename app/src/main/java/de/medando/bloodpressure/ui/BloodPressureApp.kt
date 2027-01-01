@@ -32,9 +32,11 @@ import androidx.window.core.layout.WindowSizeClass
 import de.medando.bloodpressure.ui.analysis.AnalysisScreen
 import de.medando.bloodpressure.ui.device.DevicesScreen
 import de.medando.bloodpressure.ui.export.ExportScreen
+import de.medando.bloodpressure.ui.help.HelpScreen
 import de.medando.bloodpressure.ui.navigation.AnalysisRoute
 import de.medando.bloodpressure.ui.navigation.DevicesRoute
 import de.medando.bloodpressure.ui.navigation.ExportRoute
+import de.medando.bloodpressure.ui.navigation.HelpRoute
 import de.medando.bloodpressure.ui.navigation.ReadingDetailRoute
 import de.medando.bloodpressure.ui.navigation.ReadingEditorRoute
 import de.medando.bloodpressure.ui.navigation.ReadingsRoute
@@ -73,6 +75,8 @@ fun BloodPressureApp(
     // Navigation result: the detail screen hands a deletion to the list, which deletes with undo.
     var deletionRequest by rememberSaveable { mutableStateOf<Long?>(null) }
 
+    val openHelp = { navigation.navigate(HelpRoute) }
+
     NavigationSuiteScaffold(
         layoutType = layoutType,
         navigationSuiteItems = {
@@ -98,6 +102,7 @@ fun BloodPressureApp(
                         ReadingsScreen(
                             onAddReading = { navigation.navigate(ReadingEditorRoute()) },
                             onOpenReading = { navigation.navigate(ReadingDetailRoute(it)) },
+                            onOpenHelp = openHelp,
                             deletionRequest = deletionRequest,
                             onDeletionRequestTaken = { deletionRequest = null },
                         )
@@ -123,9 +128,16 @@ fun BloodPressureApp(
                     }
                     // Opened from the editor or from Settings, on top of that tab.
                     entry<DevicesRoute> { DevicesScreen(onBack = { navigation.back(from = DevicesRoute) }) }
-                    entry<AnalysisRoute> { AnalysisScreen() }
-                    entry<ExportRoute> { ExportScreen() }
-                    entry<SettingsRoute> { SettingsScreen(onManageDevices = { navigation.navigate(DevicesRoute) }) }
+                    // Opened from any tab's top bar, on top of that tab.
+                    entry<HelpRoute> { HelpScreen(onBack = { navigation.back(from = HelpRoute) }) }
+                    entry<AnalysisRoute> { AnalysisScreen(onOpenHelp = openHelp) }
+                    entry<ExportRoute> { ExportScreen(onOpenHelp = openHelp) }
+                    entry<SettingsRoute> {
+                        SettingsScreen(
+                            onManageDevices = { navigation.navigate(DevicesRoute) },
+                            onOpenHelp = openHelp,
+                        )
+                    }
                 },
             ),
             onBack = navigation::back,

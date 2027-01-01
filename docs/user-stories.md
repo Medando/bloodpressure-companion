@@ -158,6 +158,8 @@ As a user I must accept a disclaimer on first start so that I understand the app
 
 **IF-2 Help content**
 As a user I want background on blood pressure and the classification table so that I can interpret my values.
+- A question mark in the top bar of every tab opens it; it is not a setting.
+- Short text (values, measuring, classification, no medical advice) and the tables of all CL-1 guidelines, derived from the thresholds the app classifies with; the one selected in ST-4 is marked.
 
 ---
 
