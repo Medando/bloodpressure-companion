@@ -28,6 +28,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SettingsViewModelTest {
@@ -38,15 +39,15 @@ class SettingsViewModelTest {
     }
 
     private val repository = FakeSettingsRepository(Settings(firstDayOfWeek = DayOfWeek.SUNDAY))
+    private var locale = Locale.GERMANY
     private lateinit var viewModel: SettingsViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         // Already 2026-11-29 in Berlin.
-        viewModel = SettingsViewModel(repository, Clock.fixed(Instant.parse("2026-11-28T23:30:00Z"), ZoneOffset.UTC)) {
-            ZoneId.of("Europe/Berlin")
-        }
+        val clock = Clock.fixed(Instant.parse("2026-11-28T23:30:00Z"), ZoneOffset.UTC)
+        viewModel = SettingsViewModel(repository, clock, { ZoneId.of("Europe/Berlin") }, { locale })
     }
 
     @After
@@ -73,6 +74,17 @@ class SettingsViewModelTest {
         viewModel.onFirstDayOfWeekChange(null)
         assertNull(repository.settings.value.firstDayOfWeek)
         assertNull(state.settings.firstDayOfWeek)
+    }
+
+    @Test
+    fun `system first day of week is read from the locale again on resume`() = runTest {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        assertEquals(DayOfWeek.MONDAY, state.systemFirstDayOfWeek)
+
+        locale = Locale.US
+        viewModel.onResume()
+
+        assertEquals(DayOfWeek.SUNDAY, state.systemFirstDayOfWeek)
     }
 
     @Test

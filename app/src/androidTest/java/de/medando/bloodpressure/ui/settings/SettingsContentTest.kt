@@ -37,8 +37,6 @@ import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
-import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
-import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.is24HourFormat
 import de.medando.bloodpressure.ui.timeFormatter
 import org.junit.Assert.assertEquals
@@ -75,9 +73,8 @@ class SettingsContentTest {
     private fun string(@StringRes id: Int, vararg args: Any): String = compose.activity.getString(id, *args)
 
     private val locale get() = compose.activity.resources.configuration.locales[0]
-    private fun dayName(day: DayOfWeek) = day.displayName(locale)
-    private val systemDefault get() =
-        string(R.string.settings_first_day_of_week_system, dayName(systemFirstDayOfWeek(systemLocale(compose.activity))))
+    private fun dayName(day: DayOfWeek) = day.displayName(compose.activity.resources.resolvedLocale)
+    private val systemDefault get() = string(R.string.settings_first_day_of_week_system, dayName(SYSTEM_FIRST_DAY))
 
     private fun option(label: String) = compose.onNode(
         hasText(label) and hasAnyAncestor(isDialog()) and
@@ -90,7 +87,7 @@ class SettingsContentTest {
     private fun inDialog(label: String) = compose.onNode(hasText(label) and hasAnyAncestor(isDialog()))
 
     private fun setContent(firstDayOfWeek: DayOfWeek?) =
-        setContent(SettingsUiState(Settings(firstDayOfWeek = firstDayOfWeek), isLoaded = true))
+        setContent(SettingsUiState(Settings(firstDayOfWeek = firstDayOfWeek), SYSTEM_FIRST_DAY, isLoaded = true))
 
     private fun setContent(uiState: SettingsUiState) {
         compose.setContent {
@@ -671,6 +668,7 @@ class SettingsContentTest {
     private fun minuteField() = textFields()[1]
 
     private companion object {
+        val SYSTEM_FIRST_DAY = DayOfWeek.SATURDAY
         val BIRTHDAY: LocalDate = LocalDate.of(1960, 2, 29)
         val FIRST_DAY: LocalDate = LocalDate.of(2014, 3, 3)
         val LAST_DAY: LocalDate = LocalDate.of(2019, 1, 6)

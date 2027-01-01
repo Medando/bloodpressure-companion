@@ -3,15 +3,18 @@ package de.medando.bloodpressure.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import de.medando.bloodpressure.di.SystemLocale
 import de.medando.bloodpressure.domain.model.Guideline
 import de.medando.bloodpressure.domain.model.Settings
 import de.medando.bloodpressure.domain.model.TargetRange
 import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
+import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
 import de.medando.bloodpressure.domain.repository.SettingsRepository
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Clock
@@ -19,11 +22,14 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Provider
 
 data class SettingsUiState(
     val settings: Settings = Settings(),
+    /** What "System default" stands for. */
+    val systemFirstDayOfWeek: DayOfWeek = DayOfWeek.MONDAY,
     /** False until the stored settings arrive, so defaults don't flash before the user's choices. */
     val isLoaded: Boolean = false,
 )
@@ -33,11 +39,20 @@ class SettingsViewModel @Inject constructor(
     private val repository: SettingsRepository,
     private val clock: Clock,
     private val zone: Provider<ZoneId>,
+    @SystemLocale private val locale: Provider<Locale>,
 ) : ViewModel() {
 
-    val uiState: StateFlow<SettingsUiState> = repository.settings
-        .map { SettingsUiState(settings = it, isLoaded = true) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+    private val systemFirstDay = MutableStateFlow(systemFirstDayOfWeek(locale.get()))
+
+    val uiState: StateFlow<SettingsUiState> =
+        combine(repository.settings, systemFirstDay) { settings, systemFirstDay ->
+            SettingsUiState(settings = settings, systemFirstDayOfWeek = systemFirstDay, isLoaded = true)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
+
+    /** Reads the device locale again: with a per-app language, its change is no configuration change. */
+    fun onResume() {
+        systemFirstDay.value = systemFirstDayOfWeek(locale.get())
+    }
 
     /** `null` follows the device locale. */
     fun onFirstDayOfWeekChange(day: DayOfWeek?) {

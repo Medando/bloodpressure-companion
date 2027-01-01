@@ -1,5 +1,6 @@
 package de.medando.bloodpressure.ui.settings
 
+import android.content.res.Resources
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,6 +58,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
@@ -85,8 +88,6 @@ import de.medando.bloodpressure.domain.model.TimeOfDay
 import de.medando.bloodpressure.domain.model.TimesOfDay
 import de.medando.bloodpressure.domain.model.defaultTargetRange
 import de.medando.bloodpressure.domain.model.effectiveTargetRange
-import de.medando.bloodpressure.domain.model.systemFirstDayOfWeek
-import de.medando.bloodpressure.systemLocale
 import de.medando.bloodpressure.ui.HelpAction
 import de.medando.bloodpressure.ui.TimePickerModeToggle
 import de.medando.bloodpressure.ui.TopBarTitle
@@ -134,6 +135,10 @@ fun SettingsScreen(
     val legacyImport by legacyImportViewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = LocalActivity.current
+    LifecycleResumeEffect(viewModel) {
+        viewModel.onResume()
+        onPauseOrDispose {}
+    }
     // Before the launchers, so a file picked before process death reaches a started visit.
     DisposableEffect(backupViewModel, legacyImportViewModel) {
         backupViewModel.onOpen()
@@ -244,7 +249,7 @@ fun SettingsContent(
                 .verticalScroll(rememberScrollState()),
         ) {
             PreferenceRow(title = stringResource(R.string.devices_title), onClick = onManageDevices)
-            FirstDayOfWeekPreference(uiState.settings.firstDayOfWeek, onFirstDayOfWeekChange)
+            FirstDayOfWeekPreference(uiState.settings.firstDayOfWeek, uiState.systemFirstDayOfWeek, onFirstDayOfWeekChange)
             TimesOfDayPreferences(uiState.settings.timesOfDay, onTimeOfDayStartChange)
             SectionHeader(stringResource(R.string.settings_classification))
             GuidelinePreference(uiState.settings.guideline, onGuidelineChange)
@@ -271,10 +276,8 @@ fun SettingsContent(
 }
 
 @Composable
-private fun FirstDayOfWeekPreference(day: DayOfWeek?, onChange: (DayOfWeek?) -> Unit) {
-    // Read from the configuration, so a locale change updates the names.
-    val locale = LocalConfiguration.current.locales[0]
-    val systemFirstDay = systemFirstDayOfWeek(systemLocale(LocalContext.current))
+private fun FirstDayOfWeekPreference(day: DayOfWeek?, systemFirstDay: DayOfWeek, onChange: (DayOfWeek?) -> Unit) {
+    val locale = LocalResources.current.resolvedLocale
     val title = stringResource(R.string.settings_first_day_of_week)
     var showDialog by rememberSaveable { mutableStateOf(false) }
     // A stored day outside the offered ones (e.g. from a backup) is listed too, so one option is always selected.
@@ -841,6 +844,17 @@ private val TimeOfDay.startTitle: Int
         TimeOfDay.AFTERNOON -> R.string.settings_afternoon_start
         TimeOfDay.EVENING -> R.string.settings_evening_start
         TimeOfDay.NIGHT -> R.string.settings_night_start
+    }
+
+/**
+ * The locale of the language the strings resolved to, with the user's region if they have that language. The first
+ * configuration locale may be one the app has no strings for.
+ */
+internal val Resources.resolvedLocale: Locale
+    get() {
+        val language = getString(R.string.resources_language)
+        val locales = configuration.locales
+        return (0 until locales.size()).map(locales::get).firstOrNull { it.language == language } ?: Locale.of(language)
     }
 
 /** Capitalised, as standalone weekday names are lowercase in many languages. */
